@@ -138,9 +138,9 @@ public static class RefactoringKinds
 
     /// <summary>
     /// Declare As Class: a local variable declared <c>Object</c> or <c>Variant</c> that the code only ever <c>Set</c>s to objects of one class is declared as
-    /// that class (RD-VBAL §2.4.4), written with the name of its library: <c>Dim d As Scripting.Dictionary</c>. On a <c>CreateObject</c> call of a class of a
-    /// library the project references (<c>RDC00311</c>), the call is also written as <c>New</c>. The range it is asked for is on the variable's declaration,
-    /// or on the call.
+    /// that class (<strong>RD-VBAL §2.4.4</strong>), written with the name of its library: <c>Dim d As Scripting.Dictionary</c>. On a <c>CreateObject</c>
+    /// call of a class of a library the project references (<c>RDC00311</c>), the call is also written as <c>New</c>. The range it is asked for is on the
+    /// variable's declaration, or on the call.
     /// </summary>
     /// <remarks>
     /// The members the code uses on the variable are then bound when the code is compiled rather than when it runs, so the action is offered only when the
