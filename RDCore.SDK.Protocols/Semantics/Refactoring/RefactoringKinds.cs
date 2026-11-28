@@ -126,8 +126,8 @@ public static class RefactoringKinds
     /// <summary>
     /// Add Factory Method: a class module that has a default instance (<c>VB_PredeclaredId</c>, <strong>MS-VBAL §5.2.4.1.2</strong>) and no member named
     /// <c>Create</c> gets a <c>Public Function Create</c> that creates a new object of the class, sets each of its <c>Public</c> writable properties from a
-    /// <c>ByVal</c> parameter of the property's name and type, and returns it. The range it is asked for is on the class's <c>VB_PredeclaredId</c> or
-    /// <c>VB_Name</c> attribute.
+    /// <c>ByVal</c> parameter of the property's type, named after the property with <c>Value</c> after it (<c>RepositoryValue</c>), and returns it. The
+    /// range it is asked for is on the class's <c>VB_PredeclaredId</c> or <c>VB_Name</c> attribute.
     /// </summary>
     /// <remarks>
     /// The function returns the interface the class implements when it implements exactly one, and the class otherwise. It sets nothing on <c>Me</c> or on a
