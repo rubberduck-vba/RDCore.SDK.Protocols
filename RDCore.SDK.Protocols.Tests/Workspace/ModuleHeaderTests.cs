@@ -55,6 +55,8 @@ public sealed class ModuleHeaderTests
     [DataRow("Attribute VB_Name = \"A\"\"B\"\r\n", 0, 21, 25, DisplayName = "a doubled quote, as written")]
     [DataRow("Attribute VB_Name = \"X\" 'note\r\nAttribute VB_Name = \"Y\"\r\n", 1, 21, 22,
         DisplayName = "the line that names the module, after one with a comment")]
+    [DataRow("VERSION 1.0 CLASS\rBEGIN\r\n  MultiUse = -1  'True\rEND\nAttribute VB_Name = \"Mixed\"\r\n", 4, 21, 26,
+        DisplayName = "lines a carriage return, a line feed or both end, as a client counts them")]
     public void NameRangeOf_IsBetweenTheQuotesOfTheLineThatNamesTheModule(string source, int line, int start, int end)
         => Assert.AreEqual(new SourceRange(line, start, line, end), ModuleHeader.NameRangeOf(source));
 
@@ -129,6 +131,8 @@ public sealed class ModuleHeaderTests
     [DataRow("VERSION 5.00\r\nBegin VB.Form Broken\r\n   Caption = \"Broken\"\r\nAttribute VB_Name = \"Broken\"\r\n", null,
         DisplayName = "a block never closed")]
     [DataRow("VERSION 5.00\r\nBegin VB.Form F\r\n   Begin VB.Label L\r\n   End\r\n", null, DisplayName = "a control's End does not close the form's block")]
+    [DataRow("VERSION 5.00\rBegin VB.Form Mixed\n   Caption = \"Mixed\"\r\nEnd\r\n", 3,
+        DisplayName = "lines a carriage return, a line feed or both end, as a client counts them")]
     public void DesignerOf_EndLine_IsTheEndThatClosesTheDesignerBlock(string source, int? endLine)
     {
         var header = ModuleHeader.DesignerOf(source);

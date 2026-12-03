@@ -79,10 +79,10 @@ public static partial class ModuleName
         return null;
     }
 
-    // module-level `Attribute VB_Name = "Name"` on its own physical line (\r? so a CRLF line ending
-    // does not defeat the end-of-line anchor). the value group admits a doubled-quote escape; a
+    // module-level `Attribute VB_Name = "Name"` on its own physical line: a line starts at the text's start or after a CR or LF and ends before one or
+    // at the text's end, so CR LF, LF and CR alone each end it. the value group admits a doubled-quote escape; a
     // leading member qualifier (`Foo.VB_Name`) is excluded by the [ \t]+ after VB_Name.
-    [GeneratedRegex(@"^[ \t]*Attribute[ \t]+VB_Name[ \t]*=[ \t]*""(?<name>(?:[^""]|"""")*)""[ \t]*\r?$",
-        RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![^\r\n])[ \t]*Attribute[ \t]+VB_Name[ \t]*=[ \t]*""(?<name>(?:[^""]|"""")*)""[ \t]*(?=[\r\n]|\z)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VBNameAttribute();
 }
