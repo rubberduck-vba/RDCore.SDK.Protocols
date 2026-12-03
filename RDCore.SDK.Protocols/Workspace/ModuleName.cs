@@ -56,7 +56,11 @@ public static partial class ModuleName
     /// the name its header writes, which no attribute inside it changes.
     /// </remarks>
     /// <param name="source">The text of the source file; <see langword="null"/> or empty for none.</param>
-    public static string? FromSource(string? source)
+    public static string? FromSource(string? source) => NameOf(source)?.Value.Replace("\"\"", "\"");
+
+    // where the file's own module's VB_Name attribute writes its name, as written (a doubled quote still doubled): the one attribute FromSource reads
+    // and ModuleHeader.NameRangeOf points at.
+    internal static Group? NameOf(string? source)
     {
         if (string.IsNullOrEmpty(source))
         {
@@ -68,7 +72,7 @@ public static partial class ModuleName
         {
             if (!FileBlocks.Holds(blocks, source, match.Index))
             {
-                return match.Groups["name"].Value.Replace("\"\"", "\"");
+                return match.Groups["name"];
             }
         }
 
