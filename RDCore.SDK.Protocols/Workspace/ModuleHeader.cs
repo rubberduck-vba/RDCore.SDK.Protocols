@@ -49,29 +49,26 @@ public static partial class ModuleHeader
     }
 
     /// <summary>
-    /// Where the first <c>Attribute VB_Name</c> line of <paramref name="source"/> writes the module's name: the range between its quotes.
+    /// Where the <c>Attribute VB_Name</c> line that names the module (<see cref="ModuleName.FromSource"/>) writes its name: the range between its quotes.
     /// </summary>
     /// <remarks>
-    /// Lines are the text's, split at each line feed; a carriage return before one is part of its line. The range is zero-based, on one line. The
-    /// name is the file's own module's: an <c>Attribute VB_Name</c> line inside a block of the file (<see cref="FileBlocks"/>) is not it.
+    /// Lines are the text's, split at each line feed; a carriage return before one is part of its line. The range is zero-based, on one line, and
+    /// covers the name as written, a doubled quote included. A line that does not name the module is not it: a line inside a block of the file
+    /// (<see cref="FileBlocks"/>), or one with more than the attribute on it, such as a comment.
     /// </remarks>
     /// <param name="source">The module file's text, or <c>null</c> when it could not be read.</param>
-    /// <returns>The name's range, which is empty for <c>Attribute VB_Name = ""</c>; or <c>null</c> when no line of the file's own module is an
-    /// <c>Attribute VB_Name</c> line.</returns>
+    /// <returns>The name's range, which is empty for <c>Attribute VB_Name = ""</c>; or <c>null</c> when no line names the module, which is then named by
+    /// its file.</returns>
     public static SourceRange? NameRangeOf(string? source)
     {
-        var lines = LinesOf(source);
-        var blocks = FileBlocks.Find(source);
-        for (int line = 0, start = 0; line < lines.Length; start += lines[line].Length + 1, line++)
+        if (string.IsNullOrEmpty(source) || ModuleName.NameOf(source) is not { } name)
         {
-            if (VBNameLine().Match(lines[line]) is { Success: true } match && !FileBlocks.Holds(blocks, source!, start))
-            {
-                var name = match.Groups["name"];
-                return new SourceRange(line, name.Index, line, name.Index + name.Length);
-            }
+            return null;
         }
 
-        return null;
+        var line = source.AsSpan(0, name.Index).Count('\n');
+        var character = name.Index - (source.LastIndexOf('\n', name.Index - 1) + 1);
+        return new SourceRange(line, character, line, character + name.Length);
     }
 
     /// <summary>
@@ -218,9 +215,6 @@ public static partial class ModuleHeader
         var trimmed = line.Trim();
         return trimmed.StartsWith("Begin", StringComparison.OrdinalIgnoreCase) && (trimmed.Length == 5 || char.IsWhiteSpace(trimmed[5]));
     }
-
-    [GeneratedRegex(@"^\s*Attribute\s+VB_Name\s*=\s*""(?<name>[^""]*)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex VBNameLine();
 
     // the `VERSION <n>[.<n>][ CLASS]` line VBA writes as the first physical line of a class or
     // designer module, on its own line. `\r?` so a CRLF ending does not defeat the end anchor; the
