@@ -52,9 +52,9 @@ public static partial class ModuleHeader
     /// Where the <c>Attribute VB_Name</c> line that names the module (<see cref="ModuleName.FromSource"/>) writes its name: the range between its quotes.
     /// </summary>
     /// <remarks>
-    /// Lines are the text's, split at each line feed; a carriage return before one is part of its line. The range is zero-based, on one line, and
-    /// covers the name as written, a doubled quote included. A line that does not name the module is not it: a line inside a block of the file
-    /// (<see cref="FileBlocks"/>), or one with more than the attribute on it, such as a comment.
+    /// Lines are the text's as a client of the protocol counts them: a carriage return and a line feed, a line feed, and a carriage return each end
+    /// one. The range is zero-based, on one line, and covers the name as written, a doubled quote included. A line that does not name the module is
+    /// not it: a line inside a block of the file (<see cref="FileBlocks"/>), or one with more than the attribute on it, such as a comment.
     /// </remarks>
     /// <param name="source">The module file's text, or <c>null</c> when it could not be read.</param>
     /// <returns>The name's range, which is empty for <c>Attribute VB_Name = ""</c>; or <c>null</c> when no line names the module, which is then named by
@@ -66,8 +66,8 @@ public static partial class ModuleHeader
             return null;
         }
 
-        var line = source.AsSpan(0, name.Index).Count('\n');
-        var character = name.Index - (source.LastIndexOf('\n', name.Index - 1) + 1);
+        var line = FileBlocks.LineOf(source, name.Index);
+        var character = name.Index - (source.LastIndexOfAny(['\r', '\n'], name.Index - 1) + 1);
         return new SourceRange(line, character, line, character + name.Length);
     }
 
@@ -207,7 +207,7 @@ public static partial class ModuleHeader
             : @class;
     }
 
-    private static string[] LinesOf(string? source) => string.IsNullOrEmpty(source) ? [] : source.Split('\n');
+    private static string[] LinesOf(string? source) => string.IsNullOrEmpty(source) ? [] : [.. FileBlocks.Lines(source)];
 
     // a line that opens a block of the header: BEGIN, or Begin and what it describes; BeginProperty opens a property group inside a block
     private static bool IsBegin(string line)
@@ -217,10 +217,10 @@ public static partial class ModuleHeader
     }
 
     // the `VERSION <n>[.<n>][ CLASS]` line VBA writes as the first physical line of a class or
-    // designer module, on its own line. `\r?` so a CRLF ending does not defeat the end anchor; the
-    // strict shape (digits and an optional CLASS keyword only) keeps a stray comment from matching.
-    [GeneratedRegex(@"^[ \t]*VERSION[ \t]+[0-9]+(?:\.[0-9]+)?(?:[ \t]+CLASS)?[ \t]*\r?$",
-        RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // designer module, on its own line: a line starts at the text's start or after a CR or LF, and ends before one or at the text's end, so CR LF, LF
+    // and CR alone each end it; the strict shape (digits and an optional CLASS keyword only) keeps a stray comment from matching.
+    [GeneratedRegex(@"(?<![^\r\n])[ \t]*VERSION[ \t]+[0-9]+(?:\.[0-9]+)?(?:[ \t]+CLASS)?[ \t]*(?=[\r\n]|\z)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VersionHeader();
 
     // a designer module's VERSION line (VERSION 5.00), alone on the first line of its text that is not blank
