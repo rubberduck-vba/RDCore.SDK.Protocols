@@ -61,6 +61,15 @@ namespace RDCore.SDK.Assistant {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Allow runs for the rest of this session.
+        /// </summary>
+        internal static string AllowRunsForSession {
+            get {
+                return ResourceManager.GetString("AllowRunsForSession", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to A request with this id is still running..
         /// </summary>
         internal static string DuplicateId {
@@ -129,6 +138,33 @@ namespace RDCore.SDK.Assistant {
         internal static string ParametersNotRead {
             get {
                 return ResourceManager.GetString("ParametersNotRead", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Allow the assistant to run code of the workspace: {0} {1}?.
+        /// </summary>
+        internal static string RunApproval {
+            get {
+                return ResourceManager.GetString("RunApproval", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The person declined the run. Nothing was run..
+        /// </summary>
+        internal static string RunDeclined {
+            get {
+                return ResourceManager.GetString("RunDeclined", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The person could not be asked to allow the run, and nothing was run: {0}.
+        /// </summary>
+        internal static string RunNotAsked {
+            get {
+                return ResourceManager.GetString("RunNotAsked", resourceCulture);
             }
         }
     }

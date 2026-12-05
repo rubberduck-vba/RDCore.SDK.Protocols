@@ -24,7 +24,16 @@ namespace RDCore.SDK.Assistant;
 /// <item><term><c>tools/call</c></term><description>The tool's result. A refusal of the tool itself is a result with <c>isError</c>.</description></item>
 /// <item><term><c>notifications/cancelled</c></term><description>Cancels the request it names, which is then not answered.</description></item>
 /// <item><term>Any other notification</term><description>Nothing.</description></item>
+/// <item><term>An answer</term><description>Completes the server's own request of that id; an answer to no request of the server is ignored.
+/// </description></item>
 /// </list>
+/// <para>
+/// A call of a tool annotated <see cref="ToolAnnotations.RunsCodeHint"/> is put to the person first when the host declared the <c>elicitation</c> capability
+/// in <c>initialize</c>: the server sends <c>elicitation/create</c>, naming the tool and its arguments, and passes the call on only when the person accepts. A
+/// person who declines or cancels, or a host that answers with an error, gets a result with <c>isError</c>, and the call does not reach the source. The person
+/// may allow runs for the rest of the session (the boolean <c>allowForSession</c>), and no later call is put to them. A host without the capability asks the
+/// person itself, by the annotations.
+/// </para>
 /// <para>
 /// <c>tools/list</c> and <c>tools/call</c> wait for <see cref="IAssistantToolSource.WaitForReadyAsync"/> for at most <see cref="McpLimits.ReadyTimeout"/>.
 /// They run as they come, several at a time; the answers are written one at a time, in the order they complete.
@@ -88,6 +97,7 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
         var reader = new LineReader(input, _limits.MaxMessageLength);
         var running = new ConcurrentDictionary<string, CancellationTokenSource>();
         var pending = new ConcurrentDictionary<Task, byte>();
+        var host = new HostSession(writer);
         try
         {
             while (await reader.ReadAsync(stop.Token) is { } line)
@@ -111,9 +121,9 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
 
                 if (node is not JsonObject message || !IsJsonRpc(message) || MethodOf(message) is not { } method)
                 {
-                    // an answer of the host: the server sends no request, so there is nothing to match it to.
                     if (node is JsonObject answer && answer.ContainsKey("id") && (answer.ContainsKey("result") || answer.ContainsKey("error")))
                     {
+                        host.Answered(answer);
                         continue;
                     }
 
@@ -136,6 +146,7 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
                 switch (method)
                 {
                     case "initialize":
+                        host.Elicits = message["params"]?["capabilities"]?["elicitation"] is JsonObject;
                         await writer.ResultAsync(id, Initialized());
                         break;
                     case "ping":
@@ -176,7 +187,7 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
         {
             try
             {
-                await ServeAsync(id, method, parameters, writer, call.Token);
+                await ServeAsync(id, method, parameters, writer, host, call.Token);
             }
             finally
             {
@@ -186,7 +197,7 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
         }
     }
 
-    private async Task ServeAsync(JsonNode id, string method, JsonNode? parameters, MessageWriter writer, CancellationToken token)
+    private async Task ServeAsync(JsonNode id, string method, JsonNode? parameters, MessageWriter writer, HostSession host, CancellationToken token)
     {
         try
         {
@@ -220,9 +231,19 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
                 return;
             }
 
-            var result = call is null
-                ? JsonSerializer.SerializeToNode(await tools.ListAsync(token), RDCorePlatformJson.Options)
-                : JsonSerializer.SerializeToNode(await tools.CallAsync(call, token), RDCorePlatformJson.Options);
+            JsonNode? result;
+            if (call is null)
+            {
+                var listed = await tools.ListAsync(token);
+                host.Tools = ToolsOf(listed);
+                result = JsonSerializer.SerializeToNode(listed, RDCorePlatformJson.Options);
+            }
+            else
+            {
+                var answer = await RefusedAsync(call, host, token) ?? await tools.CallAsync(call, token);
+                result = JsonSerializer.SerializeToNode(answer, RDCorePlatformJson.Options);
+            }
+
             await writer.ResultAsync(id, result);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -234,6 +255,49 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
             await writer.ErrorAsync(id, InternalError, exception.Message);
         }
     }
+
+    // a call that runs code is put to the person first, by a host that can ask them: the refusal, or null when the call goes on.
+    private async Task<ToolCallResult?> RefusedAsync(ToolCallParams call, HostSession host, CancellationToken token)
+    {
+        if (!host.Elicits || host.AllowsRuns)
+        {
+            return null;
+        }
+
+        host.Tools ??= ToolsOf(await tools.ListAsync(token));
+        if (!host.Tools.TryGetValue(call.Name, out var tool) || !tool.Annotations.RunsCodeHint)
+        {
+            return null;
+        }
+
+        var allowForSession = new JsonObject { ["type"] = "boolean", ["title"] = McpMessages.AllowRunsForSession, ["default"] = false };
+        var answer = await host.RequestAsync("elicitation/create", new JsonObject
+        {
+            ["message"] = string.Format(CultureInfo.CurrentCulture, McpMessages.RunApproval, tool.Title ?? tool.Name, call.Arguments?.ToJsonString() ?? "{}"),
+            ["requestedSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject { ["allowForSession"] = allowForSession } },
+        }, token);
+
+        if (answer["error"] is { } error)
+        {
+            return ToolCallResult.Refusal(Format(McpMessages.RunNotAsked, (string?)error["message"] ?? string.Empty));
+        }
+
+        if (answer["result"] is not JsonObject result || result["action"] is not JsonValue action
+            || !action.TryGetValue<string>(out var taken) || taken != "accept")
+        {
+            return ToolCallResult.Refusal(McpMessages.RunDeclined);
+        }
+
+        if (result["content"]?["allowForSession"] is JsonValue all && all.TryGetValue<bool>(out var allowed) && allowed)
+        {
+            host.AllowsRuns = true;
+        }
+
+        return null;
+    }
+
+    private static Dictionary<string, ToolDescriptor> ToolsOf(ToolsListResult listed)
+        => listed.Tools.DistinctBy(tool => tool.Name, StringComparer.Ordinal).ToDictionary(tool => tool.Name, StringComparer.Ordinal);
 
     private static void Notified(string method, JsonNode? parameters, ConcurrentDictionary<string, CancellationTokenSource> running)
     {
@@ -369,12 +433,62 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
         }
     }
 
-    // the answers, one a line, one at a time. Once the host has closed its end, nothing more is written.
+    // what the server knows of the host for one session, and its own requests that wait for the host's answer.
+    private sealed class HostSession(MessageWriter writer)
+    {
+        private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonObject>> _requests = new();
+        private int _lastId;
+        private volatile bool _allowsRuns;
+
+        // whether the host asks the person (it declared elicitation).
+        public bool Elicits { get; set; }
+
+        // whether the person allowed runs for the rest of the session.
+        public bool AllowsRuns
+        {
+            get => _allowsRuns;
+            set => _allowsRuns = value;
+        }
+
+        // the tools, by name, as the source last listed them; null before the first list.
+        public IReadOnlyDictionary<string, ToolDescriptor>? Tools { get; set; }
+
+        public void Answered(JsonObject answer)
+        {
+            if (answer["id"] is JsonValue id && _requests.TryRemove(id.ToJsonString(), out var request))
+            {
+                request.TrySetResult(answer);
+            }
+        }
+
+        // the host's answer, result or error; one that never comes waits until the token is cancelled, as when the host closes its end.
+        public async Task<JsonObject> RequestAsync(string method, JsonObject parameters, CancellationToken token)
+        {
+            var id = JsonValue.Create($"rdcore-{Interlocked.Increment(ref _lastId)}");
+            var key = id.ToJsonString();
+            var answer = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _requests[key] = answer;
+            try
+            {
+                await writer.RequestAsync(id, method, parameters);
+                return await answer.Task.WaitAsync(token);
+            }
+            finally
+            {
+                _requests.TryRemove(key, out _);
+            }
+        }
+    }
+
+    // the messages, one a line, one at a time. Once the host has closed its end, nothing more is written.
     private sealed class MessageWriter(Stream output)
     {
         private static readonly byte[] NewLine = [(byte)'\n'];
         private readonly SemaphoreSlim _gate = new(1, 1);
         private bool _closed;
+
+        public Task RequestAsync(JsonNode id, string method, JsonNode parameters)
+            => WriteAsync(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id.DeepClone(), ["method"] = method, ["params"] = parameters });
 
         public Task ResultAsync(JsonNode id, JsonNode? result)
             => WriteAsync(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id.DeepClone(), ["result"] = result });
