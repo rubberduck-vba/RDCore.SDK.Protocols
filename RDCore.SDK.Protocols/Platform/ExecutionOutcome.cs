@@ -37,4 +37,10 @@ public enum ExecutionOutcome
     /// The request cannot be answered now: a program is running, or is suspended and the request would wreck it.
     /// </summary>
     Refused,
+
+    /// <summary>
+    /// The program ran for as long as its request allowed, and the host stopped it there: the result's error line and character say where. The time the
+    /// program waited on the person (<see cref="ExecuteResult.WaitedOnUserMilliseconds"/>) does not count.
+    /// </summary>
+    TimeLimit,
 }

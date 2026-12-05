@@ -202,6 +202,34 @@ public record class ExecuteResult
     /// (<see cref="SessionStatusResult.FormsLoaded"/>). Always <see langword="false"/> for a run that is not under a debugger, and for one that runs unattended.
     /// </summary>
     public bool FormsShown { get; init; }
+
+    /// <summary>
+    /// The value the entry point returned (a <c>Function</c> or a <c>Property Get</c> that completed), as <see cref="RunValue"/>'s remarks write it: an
+    /// array, a user-defined type and an object are their type's name alone. <see langword="null"/> for a <c>Sub</c>, and for a run that did not complete.
+    /// </summary>
+    public RunValue? ReturnValue { get; init; }
+
+    /// <summary>
+    /// The values the entry point left in its <c>ByRef</c> parameters, by parameter name, as <see cref="RunValue"/>'s remarks write them, when the run passed
+    /// it arguments and it completed; empty otherwise.
+    /// </summary>
+    public IReadOnlyDictionary<string, RunValue> ByRef { get; init; } = new Dictionary<string, RunValue>();
+
+    /// <summary>
+    /// The dialogs the program showed (<c>MsgBox</c>, <c>InputBox</c>), in order, with how each was answered.
+    /// </summary>
+    public IReadOnlyList<ExecuteDialog> Dialogs { get; init; } = [];
+
+    /// <summary>
+    /// How much of <see cref="DurationMilliseconds"/> the program spent waiting on the person: a dialog or a modal form shown. It ran for the rest.
+    /// </summary>
+    public long WaitedOnUserMilliseconds { get; init; }
+
+    /// <summary>
+    /// The calls the platform's execution policy refused during the run, in order. Each raised run-time error 70 (Permission denied), which the program may
+    /// have handled: a run that completed can have some.
+    /// </summary>
+    public IReadOnlyList<ExecuteRefusal> RefusedCalls { get; init; } = [];
 }
 
 /// <summary>
