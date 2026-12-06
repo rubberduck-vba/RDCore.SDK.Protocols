@@ -346,7 +346,12 @@ public sealed class McpToolServerTests
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task ADebugRunAllowed_ItsStepsAreNotAskedAgain_ANewRunIs()
     {
-        var tools = new Tools { Listed = DebugCatalog, Answer = ToolCallResult.Of("ok", new JsonObject { ["session"] = "d1" }) };
+        // the start answers d1, the step d2: a step's own answer starts no run, so a step of d2 is still put to the person.
+        var tools = new Tools
+        {
+            Listed = DebugCatalog,
+            Answering = call => ToolCallResult.Of("ok", new JsonObject { ["session"] = call.Name == StartTool ? "d1" : "d2" }),
+        };
         await using var session = await Session.InitializedAsync(tools, Eliciting);
         const string Declined = """{"action":"decline"}""";
 
@@ -475,6 +480,7 @@ public sealed class McpToolServerTests
         public Task Ready { get; init; } = Task.CompletedTask;
         public ToolsListResult Listed { get; set; } = Catalog;
         public ToolCallResult Answer { get; init; } = ToolCallResult.Of("ok");
+        public Func<ToolCallParams, ToolCallResult>? Answering { get; init; }
         public Exception? Failure { get; init; }
         public bool Hold { get; init; }
         public List<ToolCallParams> Calls { get; } = [];
@@ -510,7 +516,7 @@ public sealed class McpToolServerTests
                 }
             }
 
-            return Answer;
+            return Answering?.Invoke(call) ?? Answer;
         }
     }
 
