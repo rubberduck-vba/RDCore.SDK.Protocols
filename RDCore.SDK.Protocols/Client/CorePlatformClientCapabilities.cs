@@ -211,8 +211,8 @@ public class LanguageServerCapabilities
 
     /// <summary>
     /// If supported, the language server lists and serves the tools that run the workspace's code (<see cref="Assistant.CoreAssistantTools.RunProcedure"/>,
-    /// <see cref="Assistant.CoreAssistantTools.Evaluate"/>, the debug tools) among the tools of <see cref="AssistantTools"/>: what a client that asks its user
-    /// before each run asks with.
+    /// <see cref="Assistant.CoreAssistantTools.Evaluate"/>, the debug tools) among the tools of <see cref="AssistantTools"/>. A client advertises it when its
+    /// user is asked before each run.
     /// </summary>
     public AssistantRuns AssistantRuns { get; set; } = new();
 }

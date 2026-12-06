@@ -7,8 +7,9 @@ namespace RDCore.SDK.Assistant;
 public static partial class CoreAssistantTools
 {
     /// <summary>
-    /// A procedure of the workspace run as the user runs it under a debugger, attended, from a fresh start: <see cref="ProcedureToolArguments"/>,
-    /// answered with a <see cref="RunToolResult"/>. Served only to a client that expects <see cref="Client.AssistantRuns"/>.
+    /// A procedure of the workspace run as the user runs it under a debugger, from a fresh start: <see cref="ProcedureToolArguments"/>, answered with a
+    /// <see cref="RunToolResult"/>. Served only to a client that expects <see cref="Client.AssistantRuns"/>; the run is attended unless the client also
+    /// expects <see cref="Client.Unattended"/> (<see cref="RunToolResult.Attended"/>).
     /// </summary>
     public const string RunProcedure = "run_procedure";
 
@@ -177,9 +178,8 @@ public sealed record class RunToolResult
 
     /// <summary>
     /// Why the run did not start, what was looked for, or the platform's message of what it has no implementation for, in the language of the client's
-    /// user interface,
-    /// when <see cref="Outcome"/> is <see cref="RunToolOutcome.Refused"/>, <see cref="RunToolOutcome.NotFound"/>, <see cref="RunToolOutcome.SyntaxError"/>
-    /// or <see cref="RunToolOutcome.NotImplemented"/>; <see langword="null"/> otherwise.
+    /// user interface, when <see cref="Outcome"/> is <see cref="RunToolOutcome.Refused"/>, <see cref="RunToolOutcome.NotFound"/>,
+    /// <see cref="RunToolOutcome.SyntaxError"/> or <see cref="RunToolOutcome.NotImplemented"/>; <see langword="null"/> otherwise.
     /// </summary>
     public string? Reason { get; init; }
 

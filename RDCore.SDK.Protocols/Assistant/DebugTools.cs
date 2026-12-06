@@ -236,7 +236,7 @@ public enum DebugStopReason
 }
 
 /// <summary>
-/// Why a debug session's program waits. Where it waits is the first activation of <see cref="DebugSnapshotToolResult.Stack"/>.
+/// Why a debug session's program waits, and the line it waits at. Where it waits is the first activation of <see cref="DebugSnapshotToolResult.Stack"/>.
 /// </summary>
 public sealed record class ToolDebugStop
 {
@@ -285,7 +285,7 @@ public sealed record class ToolVariable
 
 /// <summary>
 /// What <see cref="CoreAssistantTools.DebugStart"/>, <see cref="CoreAssistantTools.DebugStep"/> and <see cref="CoreAssistantTools.DebugStop"/> answer:
-/// the debug session where its program now waits, or how it ended.
+/// the debug session where its program waits, or how it ended.
 /// </summary>
 public sealed record class DebugSnapshotToolResult
 {
