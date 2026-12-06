@@ -116,7 +116,7 @@ public enum RunToolOutcome
 
     /// <summary>
     /// The interpreter reached something it has no implementation for. Not an error of the program: a gap of the platform, which a change to the code does
-    /// not fix. <see cref="RunToolResult.Reason"/> says what, and <see cref="RunToolResult.Stack"/> where.
+    /// not fix. <see cref="RunToolResult.Reason"/> has the platform's message.
     /// </summary>
     NotImplemented,
 }
@@ -170,13 +170,14 @@ public sealed record class RunToolResult
 
     /// <summary>
     /// The call stack where the program was when it stopped, the activation it was in first: where the error was raised
-    /// (<see cref="RunToolOutcome.RuntimeError"/>), where the time limit stopped it (<see cref="RunToolOutcome.TimeLimit"/>), or where the interpreter
-    /// reached its gap (<see cref="RunToolOutcome.NotImplemented"/>). Empty for any other outcome.
+    /// (<see cref="RunToolOutcome.RuntimeError"/>), or where the time limit stopped it (<see cref="RunToolOutcome.TimeLimit"/>). Empty for any other
+    /// outcome.
     /// </summary>
     public IReadOnlyList<ToolStackFrame> Stack { get; init; } = [];
 
     /// <summary>
-    /// Why the run did not start, what was looked for, or what the platform has no implementation for, in the language of the client's user interface,
+    /// Why the run did not start, what was looked for, or the platform's message of what it has no implementation for, in the language of the client's
+    /// user interface,
     /// when <see cref="Outcome"/> is <see cref="RunToolOutcome.Refused"/>, <see cref="RunToolOutcome.NotFound"/>, <see cref="RunToolOutcome.SyntaxError"/>
     /// or <see cref="RunToolOutcome.NotImplemented"/>; <see langword="null"/> otherwise.
     /// </summary>
