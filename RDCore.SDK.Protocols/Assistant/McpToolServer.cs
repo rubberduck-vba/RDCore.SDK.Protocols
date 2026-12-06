@@ -29,9 +29,9 @@ namespace RDCore.SDK.Assistant;
 /// </list>
 /// <para>
 /// A call of a tool annotated <see cref="ToolAnnotations.RunsCodeHint"/> is put to the person first when the host declared the <c>elicitation</c> capability
-/// in <c>initialize</c>: the server sends <c>elicitation/create</c>, naming the tool and its arguments, and passes the call on only when the person accepts. A
-/// person who declines or cancels, or a host that answers with an error, gets a result with <c>isError</c>, and the call does not reach the source. The person
-/// may allow runs for the rest of the session (the boolean <c>allowForSession</c>), and no later call is put to them; an accept without it allows that run
+/// in <c>initialize</c>: the server sends <c>elicitation/create</c>, naming the tool and its arguments, and passes the call on only when the person accepts.
+/// When the person declines or cancels, or the host answers with an error, the call's result has <c>isError</c>, and the call does not reach the source.
+/// The person may allow runs for the rest of the session (the boolean <c>allowForSession</c>), and no later call is put to them; an accept without it allows that run
 /// alone. The calls that continue an allowed run are not put to the person again: a call of a tool whose input schema requires a <c>session</c>, naming the
 /// session the run answered with (<c>structuredContent.session</c>). A call that starts a new run is put to them. A tool the server has not listed yet is
 /// listed again first, and one the list still does not name is answered with <c>-32602</c>. A call cancelled while the person is asked cancels the question

@@ -377,7 +377,7 @@ public sealed class McpToolServerTests
         Assert.IsNotNull(askedAgain["id"]);
     }
 
-    // a tool the session's catalogue did not have when it was listed, such as one an extension added since, is still put to the person.
+    // a tool the session's catalog did not have when it was listed, such as one an extension added since, is still put to the person.
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
     public async Task ARunToolListedAfterTheSessionsList_IsStillPutToThePerson()

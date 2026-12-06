@@ -69,7 +69,8 @@ public sealed record class ToolDescriptor
 /// </summary>
 /// <remarks>
 /// The hints describe the tool, and the language server enforces none of them. A client decides by them whether to ask its user before a call
-/// (<see cref="McpToolServer"/> asks before a call of a tool that runs code), and applies a tool's edits only once its user approves them.
+/// (<see cref="McpToolServer"/>, to a host that can ask, asks before a call of a tool that runs code), and applies a tool's edits only once its user
+/// approves them.
 /// </remarks>
 public sealed record class ToolAnnotations
 {
