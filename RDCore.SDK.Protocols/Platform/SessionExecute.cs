@@ -159,8 +159,7 @@ public record class ExecuteResult
     /// <summary>
     /// The programmatic name of the module <see cref="ErrorLine"/> and <see cref="ErrorCharacter"/> are positions in: the module the caller sent
     /// (<see cref="SessionExecuteParams.ModuleName"/>), or the module of the project where the error was raised, where the program waits, or where the host
-    /// stopped it at its time limit. Empty when
-    /// <see cref="ErrorLine"/> is <c>-1</c>.
+    /// stopped it at its time limit. Empty when <see cref="ErrorLine"/> is <c>-1</c>.
     /// </summary>
     public string ErrorModule { get; init; } = string.Empty;
 
