@@ -27,7 +27,9 @@ public sealed class ExecuteResultRunDetailsTests
             DurationMilliseconds = 900,
             WaitedOnUserMilliseconds = 700,
             RefusedCalls =
-                [new ExecuteRefusal { Call = "CreateObject(\"Excel.Application\")", Reason = "automation is disabled", Module = "Module1", Line = 3 }],
+            [
+                new ExecuteRefusal { Call = "CreateObject(\"Excel.Application\")", Reason = "automation is off", Module = "Module1", Line = 3, Character = 8 },
+            ],
         };
 
         var read = JsonSerializer.Deserialize<ExecuteResult>(JsonSerializer.Serialize(result, RDCorePlatformJson.Options), RDCorePlatformJson.Options)!;
@@ -50,5 +52,20 @@ public sealed class ExecuteResultRunDetailsTests
         Assert.IsEmpty(read.Dialogs);
         Assert.AreEqual(0L, read.WaitedOnUserMilliseconds);
         Assert.IsEmpty(read.RefusedCalls);
+        Assert.IsFalse(read.StoppedAtTimeLimit);
+    }
+
+    // under a debugger, a program that reaches its time limit waits where it is: the answer says that is why it waits, and where.
+    [TestMethod]
+    public void ADebuggedRunThatReachedItsTimeLimit_SaysThatIsWhyItWaits()
+    {
+        var result = new ExecuteResult
+        {
+            Outcome = ExecutionOutcome.Suspended, StoppedAtTimeLimit = true, ErrorModule = "Module1", ErrorLine = 4, ErrorCharacter = 4,
+        };
+
+        var read = JsonSerializer.Deserialize<ExecuteResult>(JsonSerializer.Serialize(result, RDCorePlatformJson.Options), RDCorePlatformJson.Options)!;
+
+        Assert.AreEqual((ExecutionOutcome.Suspended, true, "Module1", 4), (read.Outcome, read.StoppedAtTimeLimit, read.ErrorModule, read.ErrorLine));
     }
 }

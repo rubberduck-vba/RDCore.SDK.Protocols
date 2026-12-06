@@ -77,7 +77,8 @@ public sealed record class ExecuteRefusal
     public string Reason { get; init; } = string.Empty;
 
     /// <summary>
-    /// The programmatic name of the module the call is in, whose source <see cref="Line"/> is a line of. Empty when the call carries no location.
+    /// The programmatic name of the module the call is in, whose source <see cref="Line"/> and <see cref="Character"/> are positions in. Empty when the call
+    /// carries no location.
     /// </summary>
     public string Module { get; init; } = string.Empty;
 
@@ -85,4 +86,9 @@ public sealed record class ExecuteRefusal
     /// Zero-based line of the call in the source of <see cref="Module"/>, or <c>-1</c> when the call carries no location.
     /// </summary>
     public int Line { get; init; } = -1;
+
+    /// <summary>
+    /// Zero-based character of the call within <see cref="Line"/>, or <c>-1</c> when the call carries no location.
+    /// </summary>
+    public int Character { get; init; } = -1;
 }
