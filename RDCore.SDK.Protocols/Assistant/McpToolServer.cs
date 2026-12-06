@@ -31,9 +31,11 @@ namespace RDCore.SDK.Assistant;
 /// A call of a tool annotated <see cref="ToolAnnotations.RunsCodeHint"/> is put to the person first when the host declared the <c>elicitation</c> capability
 /// in <c>initialize</c>: the server sends <c>elicitation/create</c>, naming the tool and its arguments, and passes the call on only when the person accepts. A
 /// person who declines or cancels, or a host that answers with an error, gets a result with <c>isError</c>, and the call does not reach the source. The person
-/// may allow runs for the rest of the session (the boolean <c>allowForSession</c>), and no later call is put to them; an accept without it allows that call
-/// alone. A tool the server has not listed yet is listed again before the call is let through. A call cancelled while the person is asked cancels the
-/// question too (<c>notifications/cancelled</c>). A host without the capability gets the call as it comes; whether it asks is its own policy.
+/// may allow runs for the rest of the session (the boolean <c>allowForSession</c>), and no later call is put to them; an accept without it allows that run
+/// alone. The calls that continue an allowed run are not put to the person again: a call of a tool whose input schema requires a <c>session</c>, naming the
+/// session the run answered with (<c>structuredContent.session</c>). A new run is. A tool the server has not listed yet is listed again before the call is
+/// let through. A call cancelled while the person is asked cancels the question too (<c>notifications/cancelled</c>). A host without the capability gets the
+/// call as it comes; whether it asks is its own policy.
 /// </para>
 /// <para>
 /// <c>tools/list</c> and <c>tools/call</c> wait for <see cref="IAssistantToolSource.WaitForReadyAsync"/> for at most <see cref="McpLimits.ReadyTimeout"/>.
@@ -241,7 +243,13 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
             }
             else
             {
-                var answer = await RefusedAsync(call, host, token) ?? await tools.CallAsync(call, token);
+                var refusal = await RefusedAsync(call, host, token);
+                var answer = refusal ?? await tools.CallAsync(call, token);
+                if (refusal is null)
+                {
+                    host.Ran(call, answer);
+                }
+
                 result = JsonSerializer.SerializeToNode(answer, RDCorePlatformJson.Options);
             }
 
@@ -272,7 +280,7 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
             host.Tools = listed;
         }
 
-        if (!listed.TryGetValue(call.Name, out var tool) || !tool.Annotations.RunsCodeHint)
+        if (!listed.TryGetValue(call.Name, out var tool) || !tool.Annotations.RunsCodeHint || host.Continues(call, tool))
         {
             return null;
         }
@@ -444,6 +452,7 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
     private sealed class HostSession(MessageWriter writer)
     {
         private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonObject>> _requests = new();
+        private readonly ConcurrentDictionary<string, byte> _runs = new(StringComparer.Ordinal);
         private int _lastId;
         private volatile bool _allowsRuns;
 
@@ -459,6 +468,24 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
 
         // the tools, by name, as the source last listed them; null before the first list.
         public IReadOnlyDictionary<string, ToolDescriptor>? Tools { get; set; }
+
+        // a run that went ahead is kept by the session its answer names, so that the calls continuing it are not put to the person again.
+        public void Ran(ToolCallParams call, ToolCallResult answer)
+        {
+            if (!answer.IsError && Tools is { } listed && listed.TryGetValue(call.Name, out var tool) && tool.Annotations.RunsCodeHint && !Continuing(tool)
+                && answer.StructuredContent?["session"] is JsonValue session && session.TryGetValue<string>(out var name))
+            {
+                _runs[name] = 0;
+            }
+        }
+
+        // whether the call continues a run that went ahead: its tool requires a session, and it names one such a run answered with.
+        public bool Continues(ToolCallParams call, ToolDescriptor tool)
+            => Continuing(tool) && call.Arguments?["session"] is JsonValue session && session.TryGetValue<string>(out var name) && _runs.ContainsKey(name);
+
+        private static bool Continuing(ToolDescriptor tool)
+            => tool.InputSchema["required"] is JsonArray required
+                && required.Any(name => name is JsonValue value && value.TryGetValue<string>(out var text) && text == "session");
 
         public void Answered(JsonObject answer)
         {

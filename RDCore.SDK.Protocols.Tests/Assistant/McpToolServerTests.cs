@@ -15,6 +15,8 @@ namespace RDCore.Tests.Assistant;
 public sealed class McpToolServerTests
 {
     private const string RunTool = "run_procedure";
+    private const string StartTool = "debug_start";
+    private const string StepTool = "debug_step";
 
     private static readonly McpServerInfo Server = new()
     {
@@ -39,6 +41,22 @@ public sealed class McpToolServerTests
 
     private static readonly ToolsListResult RunCatalog = new() { Tools = [References, Run] };
 
+    // a tool that starts a debug session, and one that continues it: it requires the session the start answered with. Both run code.
+    private static readonly ToolsListResult DebugCatalog = new()
+    {
+        Tools =
+        [
+            Run,
+            new ToolDescriptor { Name = StartTool, Annotations = new ToolAnnotations { RunsCodeHint = true } },
+            new ToolDescriptor
+            {
+                Name = StepTool,
+                InputSchema = new JsonObject { ["type"] = "object", ["required"] = new JsonArray("session") },
+                Annotations = new ToolAnnotations { RunsCodeHint = true },
+            },
+        ],
+    };
+
     private const string Initialize =
         """{"jsonrpc":"2.0","id":1,"method":"initialize","params":"""
         + """{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"host","version":"1"}}}""";
@@ -56,13 +74,13 @@ public sealed class McpToolServerTests
             ["params"] = new JsonObject { ["protocolVersion"] = "2025-06-18", ["capabilities"] = JsonNode.Parse(capabilities) },
         }.ToJsonString();
 
-    private static string Call(int id, string tool)
+    private static string Call(int id, string tool, JsonObject? arguments = null)
         => new JsonObject
         {
             ["jsonrpc"] = "2.0",
             ["id"] = id,
             ["method"] = "tools/call",
-            ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = new JsonObject { ["procedure"] = "Module1.Add" } },
+            ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = arguments ?? new JsonObject { ["procedure"] = "Module1.Add" } },
         }.ToJsonString();
 
     private static string Answer(JsonNode? id, string result) => $$"""{"jsonrpc":"2.0","id":{{id!.ToJsonString()}},"result":{{result}}}""";
@@ -319,6 +337,38 @@ public sealed class McpToolServerTests
 
         Assert.AreEqual((2, "ok"), ((int)first["id"]!, (string?)first["result"]!["content"]![0]!["text"]));
         Assert.HasCount(1, tools.Calls);
+        Assert.IsNotNull(askedAgain["id"]);
+    }
+
+    // the approval is for a run: a step of the debug session the person allowed is not put to them again. A step of another session, a tool that
+    // starts a run (whatever its arguments say), and a new debug session are.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task ADebugRunAllowed_ItsStepsAreNotAskedAgain_ANewRunIs()
+    {
+        var tools = new Tools { Listed = DebugCatalog, Answer = ToolCallResult.Of("ok", new JsonObject { ["session"] = "d1" }) };
+        await using var session = await Session.InitializedAsync(tools, Eliciting);
+        const string Declined = """{"action":"decline"}""";
+
+        await session.SendAsync(Call(2, StartTool));
+        await session.SendAsync(Answer((await session.AskedAsync())["id"], """{"action":"accept"}"""));
+        var started = await session.NextAsync();
+        await session.SendAsync(Call(3, StepTool, new JsonObject { ["session"] = "d1" }));
+        var stepped = await session.NextAsync();
+        await session.SendAsync(Call(4, StepTool, new JsonObject { ["session"] = "d2" }));
+        await session.SendAsync(Answer((await session.AskedAsync())["id"], Declined));
+        var otherStep = await session.NextAsync();
+        await session.SendAsync(Call(5, RunTool, new JsonObject { ["session"] = "d1" }));
+        await session.SendAsync(Answer((await session.AskedAsync())["id"], Declined));
+        var run = await session.NextAsync();
+        await session.SendAsync(Call(6, StartTool));
+        var askedAgain = await session.AskedAsync();
+
+        Assert.AreEqual((2, "ok"), ((int)started["id"]!, (string?)started["result"]!["content"]![0]!["text"]));
+        Assert.AreEqual((3, "ok"), ((int)stepped["id"]!, (string?)stepped["result"]!["content"]![0]!["text"]));
+        Assert.AreEqual((4, true), ((int)otherStep["id"]!, (bool)otherStep["result"]!["isError"]!));
+        Assert.AreEqual((5, true), ((int)run["id"]!, (bool)run["result"]!["isError"]!));
+        CollectionAssert.AreEqual(new[] { StartTool, StepTool }, tools.Calls.Select(call => call.Name).ToArray());
         Assert.IsNotNull(askedAgain["id"]);
     }
 
