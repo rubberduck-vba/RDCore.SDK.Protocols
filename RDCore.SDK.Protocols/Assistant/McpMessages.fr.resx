@@ -129,6 +129,9 @@
   <data name="NoSuchMethod" xml:space="preserve">
     <value>Le serveur n&apos;a aucune méthode « {0} ».</value>
   </data>
+  <data name="NoSuchTool" xml:space="preserve">
+    <value>Le serveur n&apos;a aucun outil « {0} ».</value>
+  </data>
   <data name="NoToolNamed" xml:space="preserve">
     <value>L&apos;appel ne nomme aucun outil.</value>
   </data>

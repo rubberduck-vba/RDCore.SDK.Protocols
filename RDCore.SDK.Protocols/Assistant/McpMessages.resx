@@ -131,6 +131,10 @@
     <value>The server has no method &quot;{0}&quot;.</value>
     <comment>{0}: the method the message names.</comment>
   </data>
+  <data name="NoSuchTool" xml:space="preserve">
+    <value>The server has no tool &quot;{0}&quot;.</value>
+    <comment>{0}: the tool the call names.</comment>
+  </data>
   <data name="NoToolNamed" xml:space="preserve">
     <value>The call names no tool.</value>
   </data>

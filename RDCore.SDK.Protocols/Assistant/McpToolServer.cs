@@ -33,9 +33,9 @@ namespace RDCore.SDK.Assistant;
 /// person who declines or cancels, or a host that answers with an error, gets a result with <c>isError</c>, and the call does not reach the source. The person
 /// may allow runs for the rest of the session (the boolean <c>allowForSession</c>), and no later call is put to them; an accept without it allows that run
 /// alone. The calls that continue an allowed run are not put to the person again: a call of a tool whose input schema requires a <c>session</c>, naming the
-/// session the run answered with (<c>structuredContent.session</c>). A new run is. A tool the server has not listed yet is listed again before the call is
-/// let through. A call cancelled while the person is asked cancels the question too (<c>notifications/cancelled</c>). A host without the capability gets the
-/// call as it comes; whether it asks is its own policy.
+/// session the run answered with (<c>structuredContent.session</c>). A new run is. A tool the server has not listed yet is listed again first, and one the
+/// list still does not name is answered with <c>-32602</c>. A call cancelled while the person is asked cancels the question too
+/// (<c>notifications/cancelled</c>). A host without the capability gets the call as it comes; whether it asks is its own policy.
 /// </para>
 /// <para>
 /// <c>tools/list</c> and <c>tools/call</c> wait for <see cref="IAssistantToolSource.WaitForReadyAsync"/> for at most <see cref="McpLimits.ReadyTimeout"/>.
@@ -44,7 +44,8 @@ namespace RDCore.SDK.Assistant;
 /// <para>
 /// JSON-RPC errors: <c>-32700</c> for a message that is not JSON, <c>-32600</c> for one that is not a request or a notification (a batch, a message longer
 /// than <see cref="McpLimits.MaxMessageLength"/>, the id of a request still running), <c>-32601</c> for an unknown method, <c>-32602</c> for a
-/// <c>tools/call</c> that names no tool or whose parameters cannot be read, and <c>-32603</c> for a platform that is not ready in time and for any failure of
+/// <c>tools/call</c> that names no tool or whose parameters cannot be read, or that names a tool the source does not list while calls are put to the
+/// person, and <c>-32603</c> for a platform that is not ready in time and for any failure of
 /// the source, with its message. Messages are in the language of <see cref="CultureInfo.CurrentUICulture"/>.
 /// </para>
 /// </remarks>
@@ -244,6 +245,12 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
             else
             {
                 var refusal = await RefusedAsync(call, host, token);
+                if (ReferenceEquals(refusal, Unlisted))
+                {
+                    await writer.ErrorAsync(id, InvalidParams, Format(McpMessages.NoSuchTool, call.Name));
+                    return;
+                }
+
                 var answer = refusal ?? await tools.CallAsync(call, token);
                 if (refusal is null)
                 {
@@ -265,6 +272,9 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
         }
     }
 
+    // what RefusedAsync answers for a tool the source does not list: the call is answered with InvalidParams.
+    private static readonly ToolCallResult Unlisted = ToolCallResult.Refusal(string.Empty);
+
     // a call that runs code is put to the person first, by a host that can ask them: the refusal, or null when the call goes on.
     private async Task<ToolCallResult?> RefusedAsync(ToolCallParams call, HostSession host, CancellationToken token)
     {
@@ -280,7 +290,13 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
             host.Tools = listed;
         }
 
-        if (!listed.TryGetValue(call.Name, out var tool) || !tool.Annotations.RunsCodeHint || host.Continues(call, tool))
+        // a name the list does not have even now is refused as unknown: what the source would do with it is not known, so it does not run unasked.
+        if (!listed.TryGetValue(call.Name, out var tool))
+        {
+            return Unlisted;
+        }
+
+        if (!tool.Annotations.RunsCodeHint || host.Continues(call, tool))
         {
             return null;
         }

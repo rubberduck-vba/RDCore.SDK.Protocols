@@ -95,7 +95,16 @@ namespace RDCore.SDK.Assistant {
                 return ResourceManager.GetString("NoSuchMethod", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to The server has no tool &quot;{0}&quot;..
+        /// </summary>
+        internal static string NoSuchTool {
+            get {
+                return ResourceManager.GetString("NoSuchTool", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to The call names no tool..
         /// </summary>

@@ -390,6 +390,22 @@ public sealed class McpToolServerTests
         Assert.HasCount(1, tools.Calls);
     }
 
+    // a tool the source does not list even when listed again is refused as unknown, to a host that asks: it is neither put to the person nor called.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task AToolTheSourceDoesNotList_IsRefusedAsUnknown()
+    {
+        var tools = new Tools { Listed = RunCatalog };
+        await using var session = await Session.InitializedAsync(tools, Eliciting);
+
+        await session.SendAsync(Call(2, "run_tests"));
+        var answer = await session.NextAsync();
+
+        Assert.AreEqual((2, (int?)McpToolServer.InvalidParams), ((int)answer["id"]!, (int?)answer["error"]?["code"]), answer.ToJsonString());
+        StringAssert.Contains((string?)answer["error"]!["message"], "run_tests");
+        Assert.IsEmpty(tools.Calls);
+    }
+
     // a call the host cancels while the person is asked withdraws the question: the host is told, and the call is not answered.
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
