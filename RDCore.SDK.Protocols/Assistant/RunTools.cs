@@ -7,7 +7,7 @@ namespace RDCore.SDK.Assistant;
 public static partial class CoreAssistantTools
 {
     /// <summary>
-    /// A procedure of the workspace run as the user runs it under a debugger, attended, from a fresh start: <see cref="RunProcedureToolArguments"/>,
+    /// A procedure of the workspace run as the user runs it under a debugger, attended, from a fresh start: <see cref="ProcedureToolArguments"/>,
     /// answered with a <see cref="RunToolResult"/>. Served only to a client that expects <see cref="Client.AssistantRuns"/>.
     /// </summary>
     public const string RunProcedure = "run_procedure";
@@ -18,27 +18,6 @@ public static partial class CoreAssistantTools
     /// value. Served only to a client that expects <see cref="Client.AssistantRuns"/>.
     /// </summary>
     public const string Evaluate = "evaluate";
-}
-
-/// <summary>
-/// The bounds of a run an assistant starts.
-/// </summary>
-public static class AssistantRunLimits
-{
-    /// <summary>
-    /// How long a run may run, in seconds, when the call does not say: 30.
-    /// </summary>
-    public const int DefaultTimeLimitSeconds = 30;
-
-    /// <summary>
-    /// The longest a call may let a run run, in seconds: 300. A longer limit is taken as this one.
-    /// </summary>
-    public const int MaxTimeLimitSeconds = 300;
-
-    /// <summary>
-    /// The most lines of output a result lists: 500. The rest are counted (<see cref="RunToolResult.TotalLines"/>).
-    /// </summary>
-    public const int MaxOutputLines = 500;
 }
 
 /// <summary>
@@ -66,21 +45,10 @@ public record class ProcedureToolArguments
     public IReadOnlyDictionary<string, JsonElement>? Arguments { get; init; }
 
     /// <summary>
-    /// How long the program may run, in seconds; <see cref="AssistantRunLimits.DefaultTimeLimitSeconds"/> when the call does not say, and at most
-    /// <see cref="AssistantRunLimits.MaxTimeLimitSeconds"/>. Time the program waits on the person (a dialog shown) does not count.
+    /// How long the program may run, in seconds: 30 when the call does not say, and at most 300, a longer limit being taken as 300. Time the program
+    /// waits on the person (a dialog shown) does not count.
     /// </summary>
     public int? TimeLimitSeconds { get; init; }
-}
-
-/// <summary>
-/// The arguments of <see cref="CoreAssistantTools.RunProcedure"/>.
-/// </summary>
-public sealed record class RunProcedureToolArguments : ProcedureToolArguments
-{
-    /// <summary>
-    /// What <c>Command</c> returns during the run; <see langword="null"/> for an empty command line.
-    /// </summary>
-    public string? CommandLine { get; init; }
 }
 
 /// <summary>
@@ -111,7 +79,7 @@ public enum RunToolOutcome
     Completed,
 
     /// <summary>
-    /// A run-time error was raised and nothing handled it: <see cref="RunToolResult.Error"/> says which, and where.
+    /// A run-time error was raised and nothing handled it: <see cref="RunToolResult.Error"/> says which, and <see cref="RunToolResult.Stack"/> where.
     /// </summary>
     RuntimeError,
 
@@ -122,13 +90,12 @@ public enum RunToolOutcome
 
     /// <summary>
     /// The program ran for as long as the call allowed (<see cref="ProcedureToolArguments.TimeLimitSeconds"/>), and was stopped:
-    /// <see cref="RunToolResult.Error"/>
-    /// says where.
+    /// <see cref="RunToolResult.Stack"/> says where.
     /// </summary>
     TimeLimit,
 
     /// <summary>
-    /// The run did not start: another run or a debug session holds the program, or the person declined it. <see cref="RunToolResult.Reason"/> says why.
+    /// The run did not start: another run or a debug session holds the program. <see cref="RunToolResult.Reason"/> says why.
     /// </summary>
     Refused,
 
@@ -143,14 +110,20 @@ public enum RunToolOutcome
     SyntaxError,
 
     /// <summary>
-    /// The call was cancelled, and the program stopped where it was.
+    /// The program was stopped before its end, where it was: the call was cancelled, or <see cref="CoreAssistantTools.DebugStop"/> ended it.
     /// </summary>
     Cancelled,
+
+    /// <summary>
+    /// The interpreter reached something it has no implementation for. Not an error of the program: a gap of the platform, which a change to the code does
+    /// not fix. <see cref="RunToolResult.Reason"/> says what, and <see cref="RunToolResult.Stack"/> where.
+    /// </summary>
+    NotImplemented,
 }
 
 /// <summary>
-/// What <see cref="CoreAssistantTools.RunProcedure"/>, <see cref="CoreAssistantTools.Evaluate"/>, <see cref="CoreAssistantTools.DebugEvaluate"/> and
-/// <see cref="CoreAssistantTools.DebugStop"/> answer: how the run went, what it returned, printed and showed, and where it failed.
+/// What <see cref="CoreAssistantTools.RunProcedure"/> and <see cref="CoreAssistantTools.Evaluate"/> answer, and how a debug session's program ended
+/// (<see cref="DebugSnapshotToolResult.Result"/>): how the run went, what it returned, printed and showed, and where it failed.
 /// </summary>
 public sealed record class RunToolResult
 {
@@ -160,8 +133,8 @@ public sealed record class RunToolResult
     public RunToolOutcome Outcome { get; init; }
 
     /// <summary>
-    /// The value the procedure returned, or the expression's value, as <see cref="RunValue"/>'s remarks write it: an array, a user-defined type and an
-    /// object are their type's name alone. <see langword="null"/> for a <c>Sub</c>, and for a run that did not complete.
+    /// The value the procedure returned, or the expression's value, as <see cref="RunValue"/>'s remarks write it. <see langword="null"/> for a <c>Sub</c>,
+    /// and for a run that did not complete.
     /// </summary>
     public RunValue? ReturnValue { get; init; }
 
@@ -171,7 +144,7 @@ public sealed record class RunToolResult
     public IReadOnlyDictionary<string, RunValue> ByRef { get; init; } = new Dictionary<string, RunValue>();
 
     /// <summary>
-    /// What the program printed (<c>Debug.Print</c>), one line each, in order; at most <see cref="AssistantRunLimits.MaxOutputLines"/>, the first ones.
+    /// What the program printed (<c>Debug.Print</c>), one line each, in order: at most the first 500.
     /// </summary>
     public IReadOnlyList<string> Output { get; init; } = [];
 
@@ -191,35 +164,42 @@ public sealed record class RunToolResult
     public IReadOnlyList<ToolDialog> Dialogs { get; init; } = [];
 
     /// <summary>
-    /// The run-time error, when <see cref="Outcome"/> is <see cref="RunToolOutcome.RuntimeError"/>; where the program was, when it is
-    /// <see cref="RunToolOutcome.TimeLimit"/>. <see langword="null"/> otherwise.
+    /// The run-time error, when <see cref="Outcome"/> is <see cref="RunToolOutcome.RuntimeError"/>; <see langword="null"/> otherwise.
     /// </summary>
     public ToolRunError? Error { get; init; }
 
     /// <summary>
-    /// Why the run did not start, or what was looked for, in the language of the client's user interface, when <see cref="Outcome"/> is
-    /// <see cref="RunToolOutcome.Refused"/>, <see cref="RunToolOutcome.NotFound"/> or <see cref="RunToolOutcome.SyntaxError"/>; <see langword="null"/>
-    /// otherwise.
+    /// The call stack where the program was when it stopped, the activation it was in first: where the error was raised
+    /// (<see cref="RunToolOutcome.RuntimeError"/>), where the time limit stopped it (<see cref="RunToolOutcome.TimeLimit"/>), or where the interpreter
+    /// reached its gap (<see cref="RunToolOutcome.NotImplemented"/>). Empty for any other outcome.
+    /// </summary>
+    public IReadOnlyList<ToolStackFrame> Stack { get; init; } = [];
+
+    /// <summary>
+    /// Why the run did not start, what was looked for, or what the platform has no implementation for, in the language of the client's user interface,
+    /// when <see cref="Outcome"/> is <see cref="RunToolOutcome.Refused"/>, <see cref="RunToolOutcome.NotFound"/>, <see cref="RunToolOutcome.SyntaxError"/>
+    /// or <see cref="RunToolOutcome.NotImplemented"/>; <see langword="null"/> otherwise.
     /// </summary>
     public string? Reason { get; init; }
 
     /// <summary>
-    /// The calls the platform's execution policy refused, in order. Each raised run-time error 70 (Permission denied), which the program may have handled.
+    /// The calls the platform's execution policy refused, in order. Each raised run-time error 70 (Permission denied), which the program may have handled
+    /// unless the policy halts the run there.
     /// </summary>
     public IReadOnlyList<ToolRefusedCall> RefusedCalls { get; init; } = [];
 
     /// <summary>
-    /// How long the program ran, in milliseconds, the time it waited on the person left out.
+    /// How long the run took, in milliseconds, the time it waited on the person (<see cref="WaitedOnUserMilliseconds"/>) included.
     /// </summary>
-    public long RunningMs { get; init; }
+    public long DurationMilliseconds { get; init; }
 
     /// <summary>
-    /// How long the program waited on the person, in milliseconds: a dialog or a modal form shown.
+    /// How much of <see cref="DurationMilliseconds"/> the program spent waiting on the person: a dialog or a modal form shown. It ran for the rest.
     /// </summary>
-    public long WaitedOnUserMs { get; init; }
+    public long WaitedOnUserMilliseconds { get; init; }
 
     /// <summary>
-    /// Whether the run was attended: a dialog was shown to the person. In a run that is not, a dialog raises a run-time error.
+    /// The run's mode: whether it ran attended, its dialogs shown to the person. In a run that is not attended, a dialog raises a run-time error.
     /// </summary>
     public bool Attended { get; init; }
 }
@@ -262,18 +242,17 @@ public sealed record class ToolDialog
 }
 
 /// <summary>
-/// A run-time error, or where a program was stopped, as a <see cref="RunToolResult"/> says it.
+/// A run-time error, as a <see cref="RunToolResult"/> and a <see cref="ToolDebugStop"/> say it. Where it was raised is the stack beside it.
 /// </summary>
 public sealed record class ToolRunError
 {
     /// <summary>
-    /// The error's number, as <c>Err.Number</c> reports it; <c>0</c> for a program stopped at its time limit.
+    /// The error's number, as <c>Err.Number</c> reports it.
     /// </summary>
     public int Number { get; init; }
 
     /// <summary>
-    /// The error's diagnostic code (<c>VBR00011</c> for one the runtime raised, <c>VBA</c> for one the program raised); empty for a program stopped at its
-    /// time limit.
+    /// The error's diagnostic code: <c>VBR00011</c> for one the runtime raised, <c>VBA</c> for one the program raised.
     /// </summary>
     public string Code { get; init; } = string.Empty;
 
@@ -287,11 +266,6 @@ public sealed record class ToolRunError
     /// says no more.
     /// </summary>
     public string? Verbose { get; init; }
-
-    /// <summary>
-    /// The call stack where the error was raised, the activation that raised it first.
-    /// </summary>
-    public IReadOnlyList<ToolStackFrame> Stack { get; init; } = [];
 }
 
 /// <summary>

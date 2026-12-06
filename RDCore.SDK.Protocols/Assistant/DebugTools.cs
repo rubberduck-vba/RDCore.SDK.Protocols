@@ -1,4 +1,5 @@
 using RDCore.SDK.Platform.Protocol;
+using RDCore.SDK.Runtime.Abstract.Execution;
 using System.Text.Json.Serialization;
 
 namespace RDCore.SDK.Assistant;
@@ -26,8 +27,7 @@ public static partial class CoreAssistantTools
 
     /// <summary>
     /// An expression evaluated in an activation of the stopped program, as the Immediate window evaluates it there: <see cref="DebugEvaluateToolArguments"/>,
-    /// answered with a <see cref="RunToolResult"/> whose <see cref="RunToolResult.ReturnValue"/> is the expression's value. What the expression does stays
-    /// done.
+    /// answered with a <see cref="DebugEvaluateToolResult"/>. What the expression does stays done.
     /// </summary>
     public const string DebugEvaluate = "debug_evaluate";
 
@@ -37,7 +37,8 @@ public static partial class CoreAssistantTools
     public const string DebugBreakpoints = "debug_breakpoints";
 
     /// <summary>
-    /// A debug session ended, and its program with it: <see cref="DebugSessionToolArguments"/>, answered with the <see cref="RunToolResult"/> of the run.
+    /// A debug session ended, and its program with it: <see cref="DebugSessionToolArguments"/>, answered with a <see cref="DebugSnapshotToolResult"/> whose
+    /// <see cref="DebugSnapshotToolResult.State"/> is <see cref="DebugSessionState.Ended"/>, its program <see cref="RunToolOutcome.Cancelled"/>.
     /// </summary>
     public const string DebugStop = "debug_stop";
 }
@@ -75,41 +76,16 @@ public record class DebugSessionToolArguments
 }
 
 /// <summary>
-/// How <see cref="CoreAssistantTools.DebugStep"/> goes on with the program.
-/// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<DebugStepAction>))]
-public enum DebugStepAction
-{
-    /// <summary>
-    /// Runs to the next stop: a breakpoint, an error, a <c>Stop</c> statement, the time limit, or the end.
-    /// </summary>
-    Continue,
-
-    /// <summary>
-    /// Runs the next statement, into the procedure it calls.
-    /// </summary>
-    StepIn,
-
-    /// <summary>
-    /// Runs the next statement, and the procedures it calls, whole.
-    /// </summary>
-    StepOver,
-
-    /// <summary>
-    /// Runs the rest of the procedure, to its caller.
-    /// </summary>
-    StepOut,
-}
-
-/// <summary>
 /// The arguments of <see cref="CoreAssistantTools.DebugStep"/>.
 /// </summary>
 public sealed record class DebugStepToolArguments : DebugSessionToolArguments
 {
     /// <summary>
-    /// How to go on.
+    /// How far the program goes, by name: <c>Into</c>, <c>Over</c> or <c>Out</c> (<see cref="StepKind"/>). <see langword="null"/> runs it to its next
+    /// stop: a breakpoint, an error, a <c>Stop</c> statement, the time limit, or the end.
     /// </summary>
-    public DebugStepAction Action { get; init; }
+    [JsonConverter(typeof(JsonStringEnumConverter<StepKind>))]
+    public StepKind? Step { get; init; }
 }
 
 /// <summary>
@@ -130,9 +106,9 @@ public sealed record class DebugVariablesToolArguments : DebugSessionToolArgumen
 
     /// <summary>
     /// A variable whose parts to list instead (the elements of an array, the fields of a user-defined type, the members of an object), by the
-    /// <see cref="ToolVariable.Path"/> a previous answer gave it; <see langword="null"/> for the variables of <see cref="Scope"/>.
+    /// <see cref="ToolVariable.Reference"/> a previous answer gave it; <c>0</c> for the variables of <see cref="Scope"/>.
     /// </summary>
-    public string? Expand { get; init; }
+    public int Expand { get; init; }
 }
 
 /// <summary>
@@ -260,7 +236,7 @@ public enum DebugStopReason
 }
 
 /// <summary>
-/// Where, and why, a debug session's program waits.
+/// Why a debug session's program waits. Where it waits is the first activation of <see cref="DebugSnapshotToolResult.Stack"/>.
 /// </summary>
 public sealed record class ToolDebugStop
 {
@@ -270,12 +246,7 @@ public sealed record class ToolDebugStop
     public DebugStopReason Reason { get; init; }
 
     /// <summary>
-    /// The activation that waits: its procedure, and the statement it waits at.
-    /// </summary>
-    public required ToolStackFrame Frame { get; init; }
-
-    /// <summary>
-    /// The source of the line it waits at.
+    /// The source of the line it waits at: the line of the first activation of <see cref="DebugSnapshotToolResult.Stack"/>.
     /// </summary>
     public string Text { get; init; } = string.Empty;
 
@@ -306,15 +277,15 @@ public sealed record class ToolVariable
     public string Value { get; init; } = string.Empty;
 
     /// <summary>
-    /// What <see cref="DebugVariablesToolArguments.Expand"/> takes to list its parts; <see langword="null"/> for a variable that has none. Valid until the
-    /// program goes on.
+    /// What <see cref="DebugVariablesToolArguments.Expand"/> takes to list its parts; <c>0</c> for a variable that has none. Valid until the program goes
+    /// on.
     /// </summary>
-    public string? Path { get; init; }
+    public int Reference { get; init; }
 }
 
 /// <summary>
-/// What <see cref="CoreAssistantTools.DebugStart"/> and <see cref="CoreAssistantTools.DebugStep"/> answer: the debug session where its program now waits,
-/// or how it ended.
+/// What <see cref="CoreAssistantTools.DebugStart"/>, <see cref="CoreAssistantTools.DebugStep"/> and <see cref="CoreAssistantTools.DebugStop"/> answer:
+/// the debug session where its program now waits, or how it ended.
 /// </summary>
 public sealed record class DebugSnapshotToolResult
 {
@@ -334,7 +305,8 @@ public sealed record class DebugSnapshotToolResult
     public ToolDebugStop? Stop { get; init; }
 
     /// <summary>
-    /// The call stack of the program that waits, the activation that waits first; the innermost ones alone where the stack is deep.
+    /// The call stack of the program that waits, the activation that waits first, at the statement it waits at; the innermost ones alone where the stack
+    /// is deep.
     /// </summary>
     public IReadOnlyList<ToolStackFrame> Stack { get; init; } = [];
 
@@ -366,9 +338,39 @@ public sealed record class DebugSnapshotToolResult
     public string? CannotResume { get; init; }
 
     /// <summary>
-    /// How the run ended, when <see cref="State"/> is <see cref="DebugSessionState.Ended"/>; <see langword="null"/> otherwise.
+    /// How the run ended, when <see cref="State"/> is <see cref="DebugSessionState.Ended"/>; <see langword="null"/> otherwise. Its
+    /// <see cref="RunToolResult.Output"/> and <see cref="RunToolResult.Dialogs"/> are empty: <see cref="Output"/> and <see cref="Dialogs"/> have what the
+    /// program printed and showed since the previous answer.
     /// </summary>
     public RunToolResult? Result { get; init; }
+}
+
+/// <summary>
+/// What <see cref="CoreAssistantTools.DebugEvaluate"/> answers.
+/// </summary>
+public sealed record class DebugEvaluateToolResult
+{
+    /// <summary>
+    /// The expression's value, as <see cref="CoreAssistantTools.DebugVariables"/> shows a variable: its <see cref="ToolVariable.Name"/> is the expression,
+    /// and its <see cref="ToolVariable.Reference"/> lists its parts. <see langword="null"/> when the expression had none (<see cref="Error"/>).
+    /// </summary>
+    public ToolVariable? Value { get; init; }
+
+    /// <summary>
+    /// What a call in the expression printed, one line each, in order.
+    /// </summary>
+    public IReadOnlyList<string> Output { get; init; } = [];
+
+    /// <summary>
+    /// Why the expression has no value, in the language of the client's user interface: a name that is not defined, an error it raised.
+    /// <see langword="null"/> when it has one.
+    /// </summary>
+    public string? Error { get; init; }
+
+    /// <summary>
+    /// Whether what ran ended the program, and the session with it: an <c>End</c> in the expression, or in a procedure it called.
+    /// </summary>
+    public bool Ended { get; init; }
 }
 
 /// <summary>
