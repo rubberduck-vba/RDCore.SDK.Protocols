@@ -35,7 +35,8 @@ namespace RDCore.SDK.Assistant;
 /// allows that run alone. The calls that continue an allowed run are not put to the person again: a call of a tool whose input schema requires a
 /// <c>session</c>, naming the session the run answered with (<c>structuredContent.session</c>). A call that starts a new run is put to them. A tool the
 /// server has not listed yet is listed again first, and one the list still does not name is answered with <c>-32602</c>. A call cancelled while the
-/// person is asked cancels the question too (<c>notifications/cancelled</c>). A host without the capability gets the call as it comes; whether it asks is its own policy.
+/// person is asked cancels the question too (<c>notifications/cancelled</c>). A host without the capability gets the call as it comes; whether it asks
+/// is its own policy.
 /// </para>
 /// <para>
 /// <c>tools/list</c> and <c>tools/call</c> wait for <see cref="IAssistantToolSource.WaitForReadyAsync"/> for at most <see cref="McpLimits.ReadyTimeout"/>.
