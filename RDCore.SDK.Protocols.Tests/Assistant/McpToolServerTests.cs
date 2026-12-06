@@ -263,14 +263,16 @@ public sealed class McpToolServerTests
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]
-    public async Task ARunThePersonDeclines_IsRefused_AndNeverReachesTheSource()
+    [DataRow("decline")]
+    [DataRow("cancel")]
+    public async Task ARunThePersonDeclines_IsRefused_AndNeverReachesTheSource(string action)
     {
         var tools = new Tools { Listed = RunCatalog };
         await using var session = await Session.InitializedAsync(tools, Eliciting);
 
         await session.SendAsync(Call(2, RunTool));
         var asked = await session.AskedAsync();
-        await session.SendAsync(Answer(asked["id"], """{"action":"decline"}"""));
+        await session.SendAsync(Answer(asked["id"], new JsonObject { ["action"] = action }.ToJsonString()));
         var answer = await session.NextAsync();
 
         StringAssert.Contains((string?)asked["params"]!["message"], "Module1.Add");
@@ -297,6 +299,65 @@ public sealed class McpToolServerTests
         Assert.AreEqual((2, "ok"), ((int)first["id"]!, (string?)first["result"]!["content"]![0]!["text"]));
         Assert.AreEqual((3, "ok"), ((int)second["id"]!, (string?)second["result"]!["content"]![0]!["text"]));
         Assert.HasCount(2, tools.Calls);
+    }
+
+    // an accept that does not allow the session allows that run alone: the next one is put to the person again.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    [DataRow("""{"action":"accept"}""")]
+    [DataRow("""{"action":"accept","content":{"allowForSession":false}}""")]
+    public async Task ARunAcceptedOnce_RunsAndTheNextIsAskedAgain(string accepted)
+    {
+        var tools = new Tools { Listed = RunCatalog };
+        await using var session = await Session.InitializedAsync(tools, Eliciting);
+
+        await session.SendAsync(Call(2, RunTool));
+        await session.SendAsync(Answer((await session.AskedAsync())["id"], accepted));
+        var first = await session.NextAsync();
+        await session.SendAsync(Call(3, RunTool));
+        var askedAgain = await session.AskedAsync();
+
+        Assert.AreEqual((2, "ok"), ((int)first["id"]!, (string?)first["result"]!["content"]![0]!["text"]));
+        Assert.HasCount(1, tools.Calls);
+        Assert.IsNotNull(askedAgain["id"]);
+    }
+
+    // a tool the session's catalogue did not have when it was listed, such as one an extension added since, is still put to the person.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task ARunToolListedAfterTheSessionsList_IsStillPutToThePerson()
+    {
+        var tools = new Tools();
+        await using var session = await Session.InitializedAsync(tools, Eliciting);
+        await session.SendAsync(Call(2, CoreAssistantTools.References));
+        await session.NextAsync();
+
+        tools.Listed = RunCatalog;
+        await session.SendAsync(Call(3, RunTool));
+        var asked = await session.AskedAsync();
+
+        StringAssert.Contains((string?)asked["params"]!["message"], "Module1.Add");
+        Assert.HasCount(1, tools.Calls);
+    }
+
+    // a call the host cancels while the person is asked withdraws the question: the host is told, and the call is not answered.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task ARunCancelledWhileThePersonIsAsked_WithdrawsTheQuestion()
+    {
+        var tools = new Tools { Listed = RunCatalog };
+        await using var session = await Session.InitializedAsync(tools, Eliciting);
+
+        await session.SendAsync(Call(2, RunTool));
+        var asked = await session.AskedAsync();
+        await session.SendAsync("""{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2}}""");
+        var withdrawn = await session.NextAsync();
+        var answers = await session.EndAsync();
+
+        Assert.AreEqual("notifications/cancelled", (string?)withdrawn["method"], withdrawn.ToJsonString());
+        Assert.IsTrue(JsonNode.DeepEquals(asked["id"], withdrawn["params"]!["requestId"]), withdrawn.ToJsonString());
+        Assert.IsEmpty(answers);
+        Assert.IsEmpty(tools.Calls);
     }
 
     // a host that cannot ask the person, and a tool that runs no code, are not put to the person: the call goes through as it comes.

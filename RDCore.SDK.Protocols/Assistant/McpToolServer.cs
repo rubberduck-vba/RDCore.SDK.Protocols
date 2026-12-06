@@ -31,8 +31,9 @@ namespace RDCore.SDK.Assistant;
 /// A call of a tool annotated <see cref="ToolAnnotations.RunsCodeHint"/> is put to the person first when the host declared the <c>elicitation</c> capability
 /// in <c>initialize</c>: the server sends <c>elicitation/create</c>, naming the tool and its arguments, and passes the call on only when the person accepts. A
 /// person who declines or cancels, or a host that answers with an error, gets a result with <c>isError</c>, and the call does not reach the source. The person
-/// may allow runs for the rest of the session (the boolean <c>allowForSession</c>), and no later call is put to them. A host without the capability asks the
-/// person itself, by the annotations.
+/// may allow runs for the rest of the session (the boolean <c>allowForSession</c>), and no later call is put to them; an accept without it allows that call
+/// alone. A tool the server has not listed yet is listed again before the call is let through. A call cancelled while the person is asked cancels the
+/// question too (<c>notifications/cancelled</c>). A host without the capability gets the call as it comes; whether it asks is its own policy.
 /// </para>
 /// <para>
 /// <c>tools/list</c> and <c>tools/call</c> wait for <see cref="IAssistantToolSource.WaitForReadyAsync"/> for at most <see cref="McpLimits.ReadyTimeout"/>.
@@ -264,8 +265,14 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
             return null;
         }
 
-        host.Tools ??= ToolsOf(await tools.ListAsync(token));
-        if (!host.Tools.TryGetValue(call.Name, out var tool) || !tool.Annotations.RunsCodeHint)
+        // a tool the last list did not have (one an extension added since) is looked for again: the guard does not let an unknown tool through unasked.
+        if (host.Tools is not { } listed || !listed.ContainsKey(call.Name))
+        {
+            listed = ToolsOf(await tools.ListAsync(token));
+            host.Tools = listed;
+        }
+
+        if (!listed.TryGetValue(call.Name, out var tool) || !tool.Annotations.RunsCodeHint)
         {
             return null;
         }
@@ -473,6 +480,12 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
                 await writer.RequestAsync(id, method, parameters);
                 return await answer.Task.WaitAsync(token);
             }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                // the host is told the request is withdrawn, so that it closes what it shows the person; one that is gone is not written to.
+                await writer.NotifyAsync("notifications/cancelled", new JsonObject { ["requestId"] = id.DeepClone() });
+                throw;
+            }
             finally
             {
                 _requests.TryRemove(key, out _);
@@ -489,6 +502,9 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
 
         public Task RequestAsync(JsonNode id, string method, JsonNode parameters)
             => WriteAsync(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id.DeepClone(), ["method"] = method, ["params"] = parameters });
+
+        public Task NotifyAsync(string method, JsonNode parameters)
+            => WriteAsync(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters });
 
         public Task ResultAsync(JsonNode id, JsonNode? result)
             => WriteAsync(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id.DeepClone(), ["result"] = result });
