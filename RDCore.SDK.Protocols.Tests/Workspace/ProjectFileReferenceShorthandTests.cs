@@ -98,10 +98,12 @@ public sealed class ProjectFileReferenceShorthandTests
     }
 
     [TestMethod]
-    public async Task AReferenceThatIsNeitherANameNorAnObject_IsRefused_AndTheErrorNamesIt()
+    [DataRow("""["MSForms", 1]""", "Number", DisplayName = "a number")]
+    [DataRow("""["MSForms", null]""", "Null", DisplayName = "a null")]
+    public async Task AReferenceThatIsNeitherANameNorAnObject_IsRefused_AndTheErrorNamesIt(string references, string kind)
     {
-        var error = await Assert.ThrowsExactlyAsync<JsonException>(() => ReadReferencesAsync("""["MSForms", 1]"""));
+        var error = await Assert.ThrowsExactlyAsync<JsonException>(() => ReadReferencesAsync(references));
 
-        StringAssert.Contains(error.Message, "References[1]");
+        StringAssert.Contains(error.Message, $"not a {kind} (References[1])");
     }
 }

@@ -808,7 +808,7 @@ internal sealed class RDCoreReferenceListJsonConverter : JsonConverter<RDCoreRef
         var references = new List<RDCoreReference>();
         while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
         {
-            if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.StartObject or JsonTokenType.Null))
+            if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.StartObject))
             {
                 throw new JsonException($"A reference of a project is its name or an object, not a {reader.TokenType} (References[{references.Count}]).");
             }
