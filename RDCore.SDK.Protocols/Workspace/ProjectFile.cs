@@ -802,7 +802,7 @@ public sealed class RDCoreModuleJsonConverter : JsonConverter<RDCoreModule>
 /// </para>
 /// <para>
 /// This is the same shorthand a project file has for its files and modules (<see cref="RDCoreFileJsonConverter"/>, <see cref="RDCoreModuleJsonConverter"/>).
-/// An object is read as it has always been, so the converter is the list's and not the type's: <see cref="RDCoreReference"/> read on its own is an object.
+/// The converter is the list's: an object in the list is read as <see cref="RDCoreReference"/> reads it, and a reference read on its own is an object.
 /// </para>
 /// </remarks>
 public sealed class RDCoreReferenceListJsonConverter : JsonConverter<RDCoreReference[]>

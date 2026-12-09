@@ -39,7 +39,7 @@ public sealed class ProjectFileReferenceShorthandTests
     }
 
     [TestMethod]
-    public async Task AListOfObjects_ReadsAsItAlwaysDid()
+    public async Task AListOfObjects_ReadsEachObject_ItsUnknownMembersKept()
     {
         var guid = Guid.Parse("0d452ee1-e08f-101a-852e-02608c4d0bb4");
 
