@@ -29,10 +29,11 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// project's <c>build</c> section (<see cref="RDCoreProject.Build"/>), and the format 1.2 the project's <c>KeepSystemTheme</c>
     /// (<see cref="RDCoreProject.KeepSystemTheme"/>), its <c>Make</c> section (<see cref="RDCoreProject.Make"/>), and the <c>build</c> section's
     /// <c>ConsoleApplication</c> output type (<see cref="ProjectOutputType.ConsoleApplication"/>). The format 1.3 adds the references to other projects
-    /// of the workspace (<see cref="RDCoreReference.IsProject"/>). The format 2.0 writes a reference that is a name and nothing else as its name alone
-    /// (<see cref="RDCoreReferenceListJsonConverter"/>), which a platform of the format 1.x cannot read: a change it cannot read raises the major.
+    /// of the workspace (<see cref="RDCoreReference.IsProject"/>). The format 1.4 reads a reference written as its name alone
+    /// (<see cref="RDCoreReferenceListJsonConverter"/>), for a project file written by hand; the platform writes every reference as an object, so a
+    /// project file it saves is read by every platform of the format 1.
     /// </remarks>
-    public const string SchemaVersion = "2.0";
+    public const string SchemaVersion = "1.4";
 
     /// <summary>
     /// Where the text of a project file writes the project's name (<see cref="RDCoreProject.Name"/>): the value of its <c>Name</c> member, between its quotes.
@@ -371,7 +372,8 @@ public record class RDCoreProject
     /// without it (<see cref="RDCoreReference.IsStandardLibrary"/>).
     /// </para>
     /// <para>
-    /// A reference that is a name and nothing else is written as its name alone, <c>"MSForms"</c>, and either form is read (<see cref="RDCoreReferenceListJsonConverter"/>).
+    /// A reference may be written as its name alone, <c>"MSForms"</c>, in a project file written by hand, and either form is read; it is written as an
+    /// object (<see cref="RDCoreReferenceListJsonConverter"/>).
     /// </para>
     /// </remarks>
     [JsonConverter(typeof(RDCoreReferenceListJsonConverter))]
@@ -789,15 +791,14 @@ public sealed class RDCoreModuleJsonConverter : JsonConverter<RDCoreModule>
 }
 
 /// <summary>
-/// Reads the references of a project (<see cref="RDCoreProject.References"/>) each from its name alone or from an object, and writes a reference that is
-/// nothing but a name as its name alone (<strong>RD-VBAL §2.2.3.2</strong>).
+/// Reads the references of a project (<see cref="RDCoreProject.References"/>) each from its name alone or from an object, and writes each as an object
+/// (<strong>RD-VBAL §2.2.3.2</strong>).
 /// </summary>
 /// <remarks>
 /// <para>
 /// <c>["MSForms", "stdole"]</c> is read as <c>[{ "Name": "MSForms" }, { "Name": "stdole" }]</c>, the case of a name as it is written, and the two forms can be
-/// mixed in a list. A reference is written as an object, as it was before the format 2.0, as soon as it says anything more than its name: a
-/// <see cref="RDCoreReference.Guid"/>, a version, a path, <see cref="RDCoreReference.IsUnremovable"/>, <see cref="RDCoreReference.IsProject"/>, or a member
-/// this model does not know (<see cref="RDCoreReference.ExtensionData"/>), which is kept.
+/// mixed in a list. The name alone is for a project file written by hand, and is read from the format 1.4 (<see cref="ProjectFile.SchemaVersion"/>). The
+/// platform writes every reference as an object, so that a project file it saves is read by a platform of the format 1.0 to 1.3 too.
 /// </para>
 /// <para>
 /// This is the same shorthand a project file has for its files and modules (<see cref="RDCoreFileJsonConverter"/>, <see cref="RDCoreModuleJsonConverter"/>).
@@ -828,18 +829,11 @@ public sealed class RDCoreReferenceListJsonConverter : JsonConverter<RDCoreRefer
     /// <inheritdoc/>
     public override void Write(Utf8JsonWriter writer, RDCoreReference[] value, JsonSerializerOptions options)
     {
+        // every reference is written as an object, so that a project file the platform saves is read by every platform of the format 1.
         writer.WriteStartArray();
         foreach (var reference in value)
         {
-            if (reference is { AbsolutePath: null, Guid: null, Major: null, Minor: null, TypeLibInfoPath: null, IsUnremovable: false, IsProject: false }
-                && reference.ExtensionData is not { Count: > 0 })
-            {
-                writer.WriteStringValue(reference.Name);
-            }
-            else
-            {
-                JsonSerializer.Serialize(writer, reference, options);
-            }
+            JsonSerializer.Serialize(writer, reference, options);
         }
 
         writer.WriteEndArray();

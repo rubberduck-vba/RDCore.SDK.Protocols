@@ -5,7 +5,7 @@ using RDCore.SDK.Workspace;
 namespace RDCore.Tests.Workspace;
 
 /// <summary>
-/// A reference of a <c>.rdproj</c> written as its name alone (RD-VBAL §2.2.3.2): read from either form, and written as its name alone only when it is nothing else.
+/// A reference of a <c>.rdproj</c> written as its name alone (RD-VBAL §2.2.3.2): read from either form, and always written as an object.
 /// </summary>
 [TestClass]
 public sealed class ProjectFileReferenceShorthandTests
@@ -43,7 +43,8 @@ public sealed class ProjectFileReferenceShorthandTests
     {
         var guid = Guid.Parse("0d452ee1-e08f-101a-852e-02608c4d0bb4");
 
-        var references = await ReadReferencesAsync($$"""[{ "Name": "MSForms", "Guid": "{{guid}}", "Major": 2, "Minor": 0, "Other": 1 }, { "Name": "stdole" }]""");
+        var references = await ReadReferencesAsync(
+            $$"""[{ "Name": "MSForms", "Guid": "{{guid}}", "Major": 2, "Minor": 0, "Other": 1 }, { "Name": "stdole" }]""");
 
         Assert.HasCount(2, references);
         Assert.AreEqual(new RDCoreReference { Name = "MSForms", Guid = guid, Major = 2, Minor = 0 }.Name, references[0].Name);
@@ -55,11 +56,13 @@ public sealed class ProjectFileReferenceShorthandTests
     }
 
     [TestMethod]
-    public void AReferenceThatIsOnlyAName_IsWrittenAsItsName()
+    public void AReferenceThatIsOnlyAName_IsWrittenAsAnObject_SoThatEveryPlatformOfTheFormat1ReadsIt()
     {
         var written = WrittenReferences(new RDCoreReference { Name = "MSForms" }, new RDCoreReference { Name = "stdole" });
 
-        Assert.AreEqual("""["MSForms","stdole"]""", written.GetRawText());
+        Assert.IsTrue(written.EnumerateArray().All(entry => entry.ValueKind == JsonValueKind.Object), written.GetRawText());
+        Assert.AreEqual("MSForms", written[0].GetProperty("Name").GetString());
+        Assert.AreEqual("stdole", written[1].GetProperty("Name").GetString());
     }
 
     [TestMethod]
@@ -67,7 +70,10 @@ public sealed class ProjectFileReferenceShorthandTests
     {
         var guid = Guid.Parse("0d452ee1-e08f-101a-852e-02608c4d0bb4");
         var written = WrittenReferences(
-            new RDCoreReference { Name = "MSForms", Guid = guid, Major = 2, Minor = 0, AbsolutePath = "C:/Windows/FM20.DLL", TypeLibInfoPath = "FM20.tlb", IsUnremovable = true },
+            new RDCoreReference
+            {
+                Name = "MSForms", Guid = guid, Major = 2, Minor = 0, AbsolutePath = "C:/Windows/FM20.DLL", TypeLibInfoPath = "FM20.tlb", IsUnremovable = true,
+            },
             new RDCoreReference { Name = "NavalLib", IsProject = true },
             new RDCoreReference { Name = "Other", ExtensionData = new() { ["Later"] = JsonDocument.Parse("1").RootElement.Clone() } });
 
@@ -85,7 +91,7 @@ public sealed class ProjectFileReferenceShorthandTests
         var written = WrittenReferences(read);
         var again = await ReadReferencesAsync(written.GetRawText());
 
-        Assert.AreEqual(JsonValueKind.String, written[0].ValueKind);
+        Assert.AreEqual(JsonValueKind.Object, written[0].ValueKind);
         Assert.AreEqual(JsonValueKind.Object, written[1].ValueKind);
         CollectionAssert.AreEqual(new[] { "MSForms", "NavalLib" }, again.Select(reference => reference.Name).ToArray());
         Assert.IsTrue(again[1].IsProject);
