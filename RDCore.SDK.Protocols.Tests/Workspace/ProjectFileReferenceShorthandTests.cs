@@ -96,4 +96,12 @@ public sealed class ProjectFileReferenceShorthandTests
         CollectionAssert.AreEqual(new[] { "MSForms", "NavalLib" }, again.Select(reference => reference.Name).ToArray());
         Assert.IsTrue(again[1].IsProject);
     }
+
+    [TestMethod]
+    public async Task AReferenceThatIsNeitherANameNorAnObject_IsRefused_AndTheErrorNamesIt()
+    {
+        var error = await Assert.ThrowsExactlyAsync<JsonException>(() => ReadReferencesAsync("""["MSForms", 1]"""));
+
+        StringAssert.Contains(error.Message, "References[1]");
+    }
 }
