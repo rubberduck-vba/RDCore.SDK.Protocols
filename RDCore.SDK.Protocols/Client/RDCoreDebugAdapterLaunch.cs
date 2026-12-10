@@ -32,8 +32,8 @@ public sealed record class RDCoreDebugAdapterLaunchOptions
     public string? EntryPoint { get; init; }
 
     /// <summary>
-    /// The full path of the file of the workspace the program starts in: the entry point is one of its modules'. <see langword="null"/> for the whole
-    /// workspace's modules.
+    /// The full path of the file of the workspace the program starts in: the debug adapter looks for the entry point in its modules only.
+    /// <see langword="null"/> for the modules of the whole workspace.
     /// </summary>
     /// <remarks>The debug adapter refuses a file that is not one of the workspace's, with the reason.</remarks>
     public string? Program { get; init; }
@@ -76,7 +76,9 @@ public sealed class RDCoreDebugAdapterLaunch
     /// <summary>The argument of the <c>launch</c> request that names the procedure the program starts with: <c>entryPoint</c>.</summary>
     public const string EntryPointArgument = "entryPoint";
 
-    /// <summary>The argument of the <c>launch</c> request that names the file the program starts in: <c>program</c>, as a DAP launch names a program.</summary>
+    /// <summary>
+    /// The argument of the <c>launch</c> request that names the file the program starts in: <c>program</c>, as a DAP launch names a program.
+    /// </summary>
     public const string ProgramArgument = "program";
 
     /// <summary>The platform root, as a full path.</summary>
