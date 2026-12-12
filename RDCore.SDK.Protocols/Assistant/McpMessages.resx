@@ -156,6 +156,10 @@
     <value>Allow the assistant to run code of the workspace: {0} {1}?</value>
     <comment>{0}: the tool, by its title or name; {1}: its arguments, as JSON.</comment>
   </data>
+  <data name="RunsInProcess" xml:space="preserve">
+    <value>It runs these native libraries in RDCore's own process, where a crash in one of them ends the run: {0}.</value>
+    <comment>{0}: the libraries, by their file names, separated by commas.</comment>
+  </data>
   <data name="RunDeclined" xml:space="preserve">
     <value>The person declined the run. Nothing was run.</value>
   </data>

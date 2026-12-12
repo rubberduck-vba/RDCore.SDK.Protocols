@@ -158,7 +158,16 @@ namespace RDCore.SDK.Assistant {
                 return ResourceManager.GetString("RunApproval", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to It runs these native libraries in RDCore&apos;s own process, where a crash in one of them ends the run: {0}..
+        /// </summary>
+        internal static string RunsInProcess {
+            get {
+                return ResourceManager.GetString("RunsInProcess", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to The person declined the run. Nothing was run..
         /// </summary>

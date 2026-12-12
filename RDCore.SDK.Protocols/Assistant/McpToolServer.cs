@@ -29,7 +29,8 @@ namespace RDCore.SDK.Assistant;
 /// </list>
 /// <para>
 /// A call of a tool annotated <see cref="ToolAnnotations.RunsCodeHint"/> is put to the person first when the host declared the <c>elicitation</c> capability
-/// in <c>initialize</c>: the server sends <c>elicitation/create</c>, naming the tool and its arguments, and passes the call on only when the person accepts.
+/// in <c>initialize</c>: the server sends <c>elicitation/create</c>, naming the tool and its arguments, and the native libraries the call would run in the
+/// process that serves it (<see cref="IAssistantToolSource.InProcessLibrariesAsync"/>), and passes the call on only when the person accepts.
 /// When the person declines or cancels, or the host answers with an error, the call's result has <c>isError</c>, and the call does not reach the source.
 /// The person may allow runs for the rest of the session (the boolean <c>allowForSession</c>), and no later call is put to them; an accept without it
 /// allows that run alone. The calls that continue an allowed run are not put to the person again: a call of a tool whose input schema requires a
@@ -302,10 +303,17 @@ public sealed class McpToolServer(IAssistantToolSource tools, McpServerInfo serv
             return null;
         }
 
+        // the libraries a crash of which would end the run are named, so that a person who allows it knows; a source that cannot say fails the call.
+        var message = string.Format(CultureInfo.CurrentCulture, McpMessages.RunApproval, tool.Title ?? tool.Name, call.Arguments?.ToJsonString() ?? "{}");
+        if ((await tools.InProcessLibrariesAsync(call, token)).Libraries is { Count: > 0 } libraries)
+        {
+            message += "\n" + string.Format(CultureInfo.CurrentCulture, McpMessages.RunsInProcess, string.Join(", ", libraries));
+        }
+
         var allowForSession = new JsonObject { ["type"] = "boolean", ["title"] = McpMessages.AllowRunsForSession, ["default"] = false };
         var answer = await host.RequestAsync("elicitation/create", new JsonObject
         {
-            ["message"] = string.Format(CultureInfo.CurrentCulture, McpMessages.RunApproval, tool.Title ?? tool.Name, call.Arguments?.ToJsonString() ?? "{}"),
+            ["message"] = message,
             ["requestedSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject { ["allowForSession"] = allowForSession } },
         }, token);
 
