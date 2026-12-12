@@ -163,6 +163,13 @@ public static class RDCorePlatformProtocol
     public const string ToolsCall = "rdcore/tools/call";
 
     /// <summary>
+    /// Asks the language server which native libraries a call of one of its tools would run in its own process, for the person asked to allow the call to
+    /// see them. See <see cref="Assistant.ToolCallParams"/> and <see cref="Assistant.InProcessLibrariesResult"/>. A language server that does not know the
+    /// method runs none in process.
+    /// </summary>
+    public const string ToolsInProcessLibraries = "rdcore/tools/inProcessLibraries";
+
+    /// <summary>
     /// The key under <c>experimental</c> of the <c>initialize</c> result that a language server serving assistant tools declares them with:
     /// <c>hexide.chatTools</c>, which HexIDE's chat reads. Its value names the methods that list and call the tools (<see cref="ToolsList"/>,
     /// <see cref="ToolsCall"/>) as <c>list</c> and <c>call</c>.

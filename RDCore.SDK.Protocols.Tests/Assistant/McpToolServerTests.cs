@@ -475,6 +475,76 @@ public sealed class McpToolServerTests
         Assert.IsEmpty(tools.Calls);
     }
 
+    // a crash of a library the run calls in the serving process ends the run: the person asked to allow it sees which, on a line of their own.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task ARunThatCallsLibrariesInProcess_NamesThem_WhenThePersonIsAsked()
+    {
+        var tools = new Tools { Listed = RunCatalog, InProcess = ["mylib", "other"] };
+        await using var session = await Session.InitializedAsync(tools, Eliciting);
+
+        await session.SendAsync(Call(2, RunTool));
+        var message = (string)(await session.AskedAsync())["params"]!["message"]!;
+
+        var lines = message.Split('\n');
+        Assert.HasCount(2, lines);
+        StringAssert.Contains(lines[0], "Module1.Add");
+        StringAssert.Contains(lines[1], "mylib, other");
+        CollectionAssert.AreEqual(new[] { RunTool }, tools.InProcessAsked);
+    }
+
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    [DataRow(false, DisplayName = "a source that runs none in process")]
+    [DataRow(true, DisplayName = "a source that leaves the method to the interface")]
+    public async Task ARunThatCallsNoLibraryInProcess_IsAskedAboutOnOneLine(bool interfaceDefault)
+    {
+        var tools = new Tools { Listed = RunCatalog };
+        await using var session = await Session.InitializedAsync(interfaceDefault ? new WithoutInProcessLibraries(tools) : tools, Eliciting);
+
+        await session.SendAsync(Call(2, RunTool));
+        var message = (string)(await session.AskedAsync())["params"]!["message"]!;
+
+        StringAssert.Contains(message, "Module1.Add");
+        Assert.DoesNotContain("\n", message);
+    }
+
+    // only a call put to the person asks the source which libraries it runs in process: a read is not, nor a run the session allowed.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task OnlyACallPutToThePerson_AsksWhichLibrariesRunInProcess()
+    {
+        var tools = new Tools { Listed = RunCatalog, InProcess = ["mylib"] };
+        await using var session = await Session.InitializedAsync(tools, Eliciting);
+
+        await session.SendAsync(Call(2, CoreAssistantTools.References));
+        await session.NextAsync();
+        await session.SendAsync(Call(3, RunTool));
+        await session.SendAsync(Answer((await session.AskedAsync())["id"], """{"action":"accept","content":{"allowForSession":true}}"""));
+        await session.NextAsync();
+        await session.SendAsync(Call(4, RunTool));
+        await session.NextAsync();
+
+        CollectionAssert.AreEqual(new[] { RunTool }, tools.InProcessAsked);
+        Assert.HasCount(3, tools.Calls);
+    }
+
+    // a source that cannot say which libraries a run calls in process fails the call: the person is not asked about a run they cannot see whole.
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task ASourceThatCannotSayWhichLibrariesRunInProcess_FailsTheCall_AndNothingRuns()
+    {
+        var tools = new Tools { Listed = RunCatalog, InProcessFailure = new InvalidOperationException("no answer from the platform") };
+        await using var session = await Session.InitializedAsync(tools, Eliciting);
+
+        await session.SendAsync(Call(2, RunTool));
+        var answer = await session.NextAsync();
+
+        Assert.AreEqual((2, -32603), ((int)answer["id"]!, (int)answer["error"]!["code"]!), answer.ToJsonString());
+        StringAssert.Contains((string?)answer["error"]!["message"], "no answer from the platform");
+        Assert.IsEmpty(tools.Calls);
+    }
+
     private sealed class Tools : IAssistantToolSource
     {
         public Task Ready { get; init; } = Task.CompletedTask;
@@ -490,6 +560,21 @@ public sealed class McpToolServerTests
         public Task WaitForReadyAsync(CancellationToken cancellationToken) => Ready.WaitAsync(cancellationToken);
 
         public Task<ToolsListResult> ListAsync(CancellationToken cancellationToken) => Task.FromResult(Listed);
+
+        public IReadOnlyList<string> InProcess { get; init; } = [];
+        public Exception? InProcessFailure { get; init; }
+        public List<string> InProcessAsked { get; } = [];
+
+        public Task<InProcessLibrariesResult> InProcessLibrariesAsync(ToolCallParams call, CancellationToken cancellationToken)
+        {
+            lock (InProcessAsked)
+            {
+                InProcessAsked.Add(call.Name);
+            }
+
+            return InProcessFailure is { } failure ? Task.FromException<InProcessLibrariesResult>(failure)
+                : Task.FromResult(new InProcessLibrariesResult { Libraries = InProcess });
+        }
 
         public async Task<ToolCallResult> CallAsync(ToolCallParams call, CancellationToken cancellationToken)
         {
@@ -518,6 +603,16 @@ public sealed class McpToolServerTests
 
             return Answering?.Invoke(call) ?? Answer;
         }
+    }
+
+    // a source that leaves InProcessLibrariesAsync to the interface: one written before it existed.
+    private sealed class WithoutInProcessLibraries(Tools inner) : IAssistantToolSource
+    {
+        public Task WaitForReadyAsync(CancellationToken cancellationToken) => inner.WaitForReadyAsync(cancellationToken);
+
+        public Task<ToolsListResult> ListAsync(CancellationToken cancellationToken) => inner.ListAsync(cancellationToken);
+
+        public Task<ToolCallResult> CallAsync(ToolCallParams call, CancellationToken cancellationToken) => inner.CallAsync(call, cancellationToken);
     }
 
     // a host on one end of two pipes, the server on the other.

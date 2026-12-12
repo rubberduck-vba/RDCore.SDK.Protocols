@@ -33,6 +33,17 @@ public interface IAssistantToolSource
     /// <returns>What the tool answers; a refusal is a result whose <see cref="ToolCallResult.IsError"/> is <see langword="true"/>.</returns>
     /// <exception cref="Exception">What serves the tools refused the request, or the connection failed; the message says why.</exception>
     Task<ToolCallResult> CallAsync(ToolCallParams call, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The native libraries a call would run in the process that serves it (<c>rdcore/tools/inProcessLibraries</c>), which a <see cref="McpToolServer"/>
+    /// names when it asks the person to allow the call. None, unless the source says otherwise.
+    /// </summary>
+    /// <param name="call">The tool and its arguments.</param>
+    /// <param name="cancellationToken">A token that cancels the request.</param>
+    /// <returns>The libraries, by their file names; empty for none.</returns>
+    /// <exception cref="Exception">What serves the tools refused the request, or the connection failed; the message says why.</exception>
+    Task<InProcessLibrariesResult> InProcessLibrariesAsync(ToolCallParams call, CancellationToken cancellationToken)
+        => Task.FromResult(new InProcessLibrariesResult());
 }
 
 /// <summary>

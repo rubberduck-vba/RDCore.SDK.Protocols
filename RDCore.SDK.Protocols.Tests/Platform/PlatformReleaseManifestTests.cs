@@ -23,7 +23,8 @@ public sealed class PlatformReleaseManifestTests
     public void DeleteRoot() => Directory.Delete(_root, recursive: true);
 
     // the shape tools/release/New-ReleaseMetadata.ps1 writes, its list of files cut short.
-    private static string Release(string sdk = """{ "package": "RDCore.SDK", "version": "0.1.1-alpha" }""") => $$"""
+    // a protocols of null leaves the member out, as a manifest written before it existed does; "null" writes it as a null.
+    private static string Release(string sdk = """{ "package": "RDCore.SDK", "version": "0.1.1-alpha" }""", string? protocols = null) => $$"""
         {
           "schema": 1,
           "name": "RDCore",
@@ -31,7 +32,7 @@ public sealed class PlatformReleaseManifestTests
           "commit": "560ed513a",
           "rid": "linux-x64",
           "deployment": "framework-dependent",
-          "sdk": {{sdk}},
+          "sdk": {{sdk}},{{(protocols is null ? "" : $"\n  \"protocols\": {protocols},")}}
           "runtime": { "name": "Microsoft.NETCore.App", "minimumVersion": "10.0.0" },
           "entryPoints": { "hostService": "RDCore.CLI/rdc", "langService": "RDCore.LanguageServer/RDCore.LanguageServer" },
           "launch": { "languageServer": { "path": "RDCore.LanguageServer/RDCore.LanguageServer", "arguments": ["--pipe-name", "{pipe}"] } },
@@ -70,13 +71,73 @@ public sealed class PlatformReleaseManifestTests
     [DataRow("null", DisplayName = "no sdk")]
     [DataRow("""{ "package": "Other.SDK", "version": "0.1.1-alpha" }""", DisplayName = "another package")]
     [DataRow("""{ "package": "rdcore.sdk", "version": "0.1.1-alpha" }""", DisplayName = "a package id in another case")]
-    [DataRow("""{ "package": "RDCore.SDK", "version": "0.1" }""", DisplayName = "a version that isn't one")]
+    [DataRow("""{ "package": "RDCore.SDK", "version": "0.1" }""", DisplayName = "a version that is not one")]
     public void AManifestThatDoesNotSayWhichSdk_IsBuiltWithNone(string sdk)
     {
         var release = Parse(Release(sdk));
 
         Assert.IsNull(release.SdkVersion);
         Assert.IsFalse(release.IsBuiltWith(PlatformVersion.Parse("0.1.1-alpha")));
+    }
+
+    private const string Sdk04 = """{ "package": "RDCore.SDK", "version": "0.4.0-alpha" }""";
+    private const string Protocols03 = """{ "package": "RDCore.SDK.Protocols", "version": "0.3.2-alpha" }""";
+
+    [TestMethod]
+    [DataRow(null, DisplayName = "no protocols member")]
+    [DataRow("null", DisplayName = "an explicit null")]
+    public void AManifestWithNoProtocols_IsReadAsBuiltWithItsSdk_AsOneWrittenBeforeProtocolsWas(string? protocols)
+    {
+        var release = Parse(Release(protocols: protocols));
+
+        Assert.IsNull(release.Protocols);
+        Assert.AreEqual(PlatformVersion.Parse("0.1.1-alpha"), release.ProtocolsVersion);
+        Assert.IsTrue(release.IsBuiltWith(PlatformVersion.Parse("0.1.9")));
+        Assert.IsFalse(release.IsBuiltWith(PlatformVersion.Parse("0.2.0")));
+    }
+
+    [TestMethod]
+    public void AnSdkOfAnotherMinorThanItsProtocols_IsBuiltWithTheProtocols()
+    {
+        var release = Parse(Release(Sdk04, Protocols03));
+
+        Assert.AreEqual(PlatformVersion.Parse("0.4.0-alpha"), release.SdkVersion);
+        Assert.AreEqual(PlatformVersion.Parse("0.3.2-alpha"), release.ProtocolsVersion);
+        Assert.IsTrue(release.IsBuiltWith(PlatformVersion.Parse("0.3.0")));
+        Assert.IsTrue(release.IsBuiltWith(PlatformVersion.Parse("0.3.9-local.abc1234")));
+    }
+
+    [TestMethod]
+    [DataRow("0.2.9")]
+    [DataRow("0.4.0")]
+    public void AClientOfAnotherProtocolsMinor_IsRefused_EvenWhenTheSdkMatchesIt(string client)
+        => Assert.IsFalse(Parse(Release(Sdk04, Protocols03)).IsBuiltWith(PlatformVersion.Parse(client)));
+
+    [TestMethod]
+    [DataRow("""{ "package": "RDCore.SDK", "version": "0.3.2-alpha" }""", DisplayName = "the SDK's package id")]
+    [DataRow("""{ "package": "rdcore.sdk.protocols", "version": "0.3.2-alpha" }""", DisplayName = "a package id in another case")]
+    [DataRow("""{ "package": "RDCore.SDK.Protocols", "version": "0.3" }""", DisplayName = "a version that is not one")]
+    [DataRow("""{ "package": "RDCore.SDK.Protocols", "version": "" }""", DisplayName = "no version")]
+    public void AProtocolsEntryThatCannotBeRead_IsUnknown_AndNeverFallsBackToTheSdk(string protocols)
+    {
+        var release = Parse(Release(Sdk04, protocols));
+
+        Assert.IsNull(release.ProtocolsVersion);
+        Assert.IsFalse(release.IsBuiltWith(PlatformVersion.Parse("0.4.0")));
+        Assert.IsFalse(release.IsBuiltWith(PlatformVersion.Parse("0.3.2")));
+        Assert.AreEqual("RDCore", release.Name);
+        Assert.AreEqual(PlatformVersion.Parse("0.4.0-alpha"), release.SdkVersion);
+    }
+
+    [TestMethod]
+    public void AManifestWithNeitherEntryUsable_IsBuiltWithNone()
+    {
+        var release = Parse(Release("null", """{ "package": "RDCore.SDK.Protocols", "version": "x" }"""));
+
+        Assert.IsNull(release.SdkVersion);
+        Assert.IsNull(release.ProtocolsVersion);
+        Assert.IsFalse(release.IsBuiltWith(PlatformVersion.Parse("0.1.1-alpha")));
+        Assert.IsFalse(Parse(Release("null")).IsBuiltWith(PlatformVersion.Parse("0.1.1-alpha")));
     }
 
     [TestMethod]

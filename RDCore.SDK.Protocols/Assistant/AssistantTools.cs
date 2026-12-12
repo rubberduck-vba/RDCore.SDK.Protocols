@@ -135,6 +135,20 @@ public record class ToolCallParams
 }
 
 /// <summary>
+/// The native libraries a call of a tool would run in the language server's own process rather than in a host of their own
+/// (<c>rdcore/tools/inProcessLibraries</c>, whose parameters are the call's <see cref="ToolCallParams"/>): the libraries the platform's settings trust that
+/// the program declares, where the run goes to a host that calls trusted libraries in process. A crash in one of them ends the run.
+/// </summary>
+public record class InProcessLibrariesResult
+{
+    /// <summary>
+    /// The libraries, by their file names as the settings key them (<c>mylib</c>), each once, in ordinal order; empty for a call that runs none in process,
+    /// and for a tool that runs no code.
+    /// </summary>
+    public IReadOnlyList<string> Libraries { get; init; } = [];
+}
+
+/// <summary>
 /// What a call of a tool answers: a text for an assistant to read, and the same result as structured data where the tool has an
 /// <see cref="ToolDescriptor.OutputSchema"/>.
 /// </summary>
