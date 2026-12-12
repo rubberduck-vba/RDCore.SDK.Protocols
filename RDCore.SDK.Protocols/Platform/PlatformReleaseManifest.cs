@@ -69,7 +69,7 @@ public sealed record class PlatformReleaseManifest
     /// </summary>
     /// <remarks>
     /// RDCore.SDK and RDCore.SDK.Protocols are versioned apart, so the manifest names both, in <c>sdk</c> and <c>protocols</c>. A manifest
-    /// without a <c>protocols</c> member, or with a null one, is read as before.
+    /// without a <c>protocols</c> member, or with a null one, is read by its <c>sdk</c> entry (<see cref="ProtocolsVersion"/>).
     /// </remarks>
     public PlatformReleasePackage? Protocols { get; init; }
 
