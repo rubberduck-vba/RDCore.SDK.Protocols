@@ -10,8 +10,8 @@ namespace RDCore.SDK.Platform;
 /// <remarks>
 /// It is the version that <c>rdcore.json</c>'s <c>platformVersion</c>, a release tag without its leading <c>v</c>, and
 /// <c>release.json</c>'s <c>sdk</c> and <c>protocols</c> name. Versions are ordered as Semantic Versioning 2.0 orders them: a prerelease comes before
-/// its release, and build metadata is ignored. Every program that deploys a platform reads, orders and names a version this way, so that a version deployed by one
-/// is found by the others, in the same folder.
+/// its release, and build metadata is ignored. Every program that deploys a platform reads, orders and names a version this way, so that a
+/// version deployed by one is found by the others, in the same folder.
 /// </remarks>
 public sealed record PlatformVersion : IComparable<PlatformVersion>
 {
