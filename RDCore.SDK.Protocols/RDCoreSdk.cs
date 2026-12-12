@@ -15,13 +15,19 @@ public static class RDCoreSdk
     public const string PackageId = "RDCore.SDK";
 
     /// <summary>
+    /// The id of the RDCore.SDK.Protocols package: <c>RDCore.SDK.Protocols</c>, as a release manifest names it
+    /// (<see cref="PlatformReleasePackage.Package"/>).
+    /// </summary>
+    public const string ProtocolsPackageId = "RDCore.SDK.Protocols";
+
+    /// <summary>
     /// The version of the RDCore.SDK.Protocols package this program runs with, such as <c>0.2.1-alpha</c>: the package's version, without build
     /// metadata (<see cref="VersionOf"/>).
     /// </summary>
     /// <remarks>
-    /// RDCore.SDK.Protocols and RDCore.SDK are versioned apart, and an RDCore.SDK depends on an RDCore.SDK.Protocols of its own major and minor
-    /// version: the two are compatible (<see cref="PlatformVersion.IsCompatibleWith"/>). A client that references RDCore.SDK.Protocols alone, as an
-    /// IDE's add-in does, compares this version with the RDCore.SDK a platform was built with (<see cref="PlatformReleaseManifest.IsBuiltWith"/>).
+    /// RDCore.SDK.Protocols and RDCore.SDK are versioned apart: the RDCore.SDK may be several releases ahead of the RDCore.SDK.Protocols it
+    /// depends on. A client that references RDCore.SDK.Protocols alone, as an IDE's add-in does, compares this version with the
+    /// RDCore.SDK.Protocols a platform was built with, which the platform's release manifest names (<see cref="PlatformReleaseManifest.IsBuiltWith"/>).
     /// RDCore.SDK's own version is what <see cref="VersionOf"/> gives for one of its assemblies.
     /// </remarks>
     public static PlatformVersion Version { get; } = VersionOf(typeof(RDCoreSdk).Assembly);
