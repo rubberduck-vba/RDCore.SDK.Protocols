@@ -64,6 +64,16 @@ public sealed record class PlatformReleaseManifest
     public PlatformReleasePackage? Sdk { get; init; }
 
     /// <summary>
+    /// The RDCore.SDK.Protocols package the platform was built with; null in a manifest written before the manifest named it, which
+    /// <see cref="ProtocolsVersion"/> reads as <see cref="Sdk"/>.
+    /// </summary>
+    /// <remarks>
+    /// RDCore.SDK and RDCore.SDK.Protocols are versioned apart, so the manifest names both, in <c>sdk</c> and <c>protocols</c>. A manifest
+    /// without a <c>protocols</c> member, or with a null one, is read as before.
+    /// </remarks>
+    public PlatformReleasePackage? Protocols { get; init; }
+
+    /// <summary>
     /// The .NET runtime the platform runs on.
     /// </summary>
     public PlatformReleaseRuntime? Runtime { get; init; }
@@ -73,25 +83,41 @@ public sealed record class PlatformReleaseManifest
     /// is not one.
     /// </summary>
     [JsonIgnore]
-    public PlatformVersion? SdkVersion =>
-        Sdk is { } sdk && string.Equals(sdk.Package, RDCoreSdk.PackageId, StringComparison.Ordinal)
-            && PlatformVersion.TryParse(sdk.Version, out var version)
-            ? version
-            : null;
+    public PlatformVersion? SdkVersion => VersionOf(Sdk, RDCoreSdk.PackageId);
 
     /// <summary>
-    /// Whether the platform was built with an RDCore.SDK compatible with <paramref name="sdk"/>, by
-    /// <see cref="PlatformVersion.IsCompatibleWith"/>; false when the manifest does not say which one it was built with.
+    /// The RDCore.SDK.Protocols version the platform was built with: the version of <see cref="Protocols"/>, or, when the manifest has no such
+    /// entry, the one of <see cref="Sdk"/> (<see cref="SdkVersion"/>).
     /// </summary>
-    /// <param name="sdk">
-    /// The RDCore.SDK version a client was built with; or, for a client that references RDCore.SDK.Protocols alone, the RDCore.SDK.Protocols one
-    /// (<see cref="RDCoreSdk.Version"/>), which is compatible with the RDCore.SDK that depends on it.
+    /// <remarks>
+    /// The fallback is for a manifest written before it named Protocols: every RDCore.SDK of those releases depended on an
+    /// RDCore.SDK.Protocols of its own major and minor version. A <see cref="Protocols"/> entry that is present but names another package, or a
+    /// version that is not one, is never replaced by <see cref="SdkVersion"/>: a manifest that names a Protocols version it cannot read is not
+    /// trusted to be the older form, and this is null. A client that stores one version of a platform stores this one, and must not print it as
+    /// a Protocols version when it came from the fallback.
+    /// </remarks>
+    [JsonIgnore]
+    public PlatformVersion? ProtocolsVersion => Protocols is null ? SdkVersion : VersionOf(Protocols, RDCoreSdk.ProtocolsPackageId);
+
+    /// <summary>
+    /// Whether the platform was built with an RDCore.SDK.Protocols compatible with <paramref name="protocols"/>, by
+    /// <see cref="PlatformVersion.IsCompatibleWith"/>; false when the manifest does not say which one it was built with
+    /// (<see cref="ProtocolsVersion"/> is null).
+    /// </summary>
+    /// <param name="protocols">
+    /// The RDCore.SDK.Protocols version a client was built with: <see cref="RDCoreSdk.Version"/>, in the RDCore.SDK.Protocols assembly.
     /// </param>
-    public bool IsBuiltWith(PlatformVersion sdk)
+    public bool IsBuiltWith(PlatformVersion protocols)
     {
-        ArgumentNullException.ThrowIfNull(sdk);
-        return SdkVersion is { } built && built.IsCompatibleWith(sdk);
+        ArgumentNullException.ThrowIfNull(protocols);
+        return ProtocolsVersion is { } built && built.IsCompatibleWith(protocols);
     }
+
+    private static PlatformVersion? VersionOf(PlatformReleasePackage? entry, string packageId) =>
+        entry is not null && string.Equals(entry.Package, packageId, StringComparison.Ordinal)
+            && PlatformVersion.TryParse(entry.Version, out var version)
+            ? version
+            : null;
 
     /// <summary>
     /// Reads a release manifest from its content.
@@ -144,12 +170,12 @@ public sealed record class PlatformReleaseManifest
 }
 
 /// <summary>
-/// A package a released platform was built with: the <c>sdk</c> of <see cref="PlatformReleaseManifest"/>.
+/// A package a released platform was built with: the <c>sdk</c> or the <c>protocols</c> of <see cref="PlatformReleaseManifest"/>.
 /// </summary>
 public sealed record class PlatformReleasePackage
 {
     /// <summary>
-    /// The package's id: <c>RDCore.SDK</c>.
+    /// The package's id: <c>RDCore.SDK</c> in <c>sdk</c>, <c>RDCore.SDK.Protocols</c> in <c>protocols</c>.
     /// </summary>
     public string Package { get; init; } = string.Empty;
 

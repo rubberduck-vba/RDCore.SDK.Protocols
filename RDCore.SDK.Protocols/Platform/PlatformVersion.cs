@@ -4,14 +4,14 @@ using System.Globalization;
 namespace RDCore.SDK.Platform;
 
 /// <summary>
-/// A version of the RDCore platform, or of the RDCore.SDK package that a part of it was built with, as Semantic Versioning 2.0 writes one:
+/// A version of the RDCore platform, or of an RDCore package that a part of it was built with, as Semantic Versioning 2.0 writes one:
 /// <c>0.1.0</c>, <c>0.2.0-alpha.3</c>.
 /// </summary>
 /// <remarks>
 /// It is the version that <c>rdcore.json</c>'s <c>platformVersion</c>, a release tag without its leading <c>v</c>, and
-/// <c>release.json</c>'s <c>sdk</c> name. Versions are ordered as Semantic Versioning 2.0 orders them: a prerelease comes before its release, and build
-/// metadata is ignored. Every program that deploys a platform reads, orders and names a version this way, so that a version deployed by one
-/// is found by the others, in the same folder.
+/// <c>release.json</c>'s <c>sdk</c> and <c>protocols</c> name. Versions are ordered as Semantic Versioning 2.0 orders them: a prerelease comes before
+/// its release, and build metadata is ignored. Every program that deploys a platform reads, orders and names a version this way, so that a
+/// version deployed by one is found by the others, in the same folder.
 /// </remarks>
 public sealed record PlatformVersion : IComparable<PlatformVersion>
 {
@@ -45,7 +45,7 @@ public sealed record PlatformVersion : IComparable<PlatformVersion>
 
     /// <summary>
     /// Whether a part built with this version of an RDCore package and a part built with <paramref name="other"/> work together: the same major
-    /// and minor versions before 1.0, and the same major version from 1.0. A version of RDCore.SDK and one of RDCore.SDK.Protocols compare by this rule.
+    /// and minor versions before 1.0, and the same major version from 1.0. Two versions of the same RDCore package compare by this rule.
     /// </summary>
     /// <remarks>
     /// The rule is symmetric, and ignores the patch number and the prerelease identifiers: <c>0.1.1-alpha</c> works with <c>0.1.0</c>, and
