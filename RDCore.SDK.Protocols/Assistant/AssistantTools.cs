@@ -139,7 +139,7 @@ public record class ToolCallParams
 /// (<c>rdcore/tools/inProcessLibraries</c>, whose parameters are the call's <see cref="ToolCallParams"/>): the libraries the platform's settings trust that
 /// the program declares, where the run goes to a host that calls trusted libraries in process. A crash in one of them ends the run.
 /// </summary>
-public sealed record class InProcessLibrariesResult
+public record class InProcessLibrariesResult
 {
     /// <summary>
     /// The libraries, by their file names as the settings key them (<c>mylib</c>), each once, in ordinal order; empty for a call that runs none in process,
