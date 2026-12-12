@@ -71,7 +71,7 @@ public sealed class PlatformReleaseManifestTests
     [DataRow("null", DisplayName = "no sdk")]
     [DataRow("""{ "package": "Other.SDK", "version": "0.1.1-alpha" }""", DisplayName = "another package")]
     [DataRow("""{ "package": "rdcore.sdk", "version": "0.1.1-alpha" }""", DisplayName = "a package id in another case")]
-    [DataRow("""{ "package": "RDCore.SDK", "version": "0.1" }""", DisplayName = "a version that isn't one")]
+    [DataRow("""{ "package": "RDCore.SDK", "version": "0.1" }""", DisplayName = "a version that is not one")]
     public void AManifestThatDoesNotSayWhichSdk_IsBuiltWithNone(string sdk)
     {
         var release = Parse(Release(sdk));
@@ -116,7 +116,7 @@ public sealed class PlatformReleaseManifestTests
     [TestMethod]
     [DataRow("""{ "package": "RDCore.SDK", "version": "0.3.2-alpha" }""", DisplayName = "the SDK's package id")]
     [DataRow("""{ "package": "rdcore.sdk.protocols", "version": "0.3.2-alpha" }""", DisplayName = "a package id in another case")]
-    [DataRow("""{ "package": "RDCore.SDK.Protocols", "version": "0.3" }""", DisplayName = "a version that isn't one")]
+    [DataRow("""{ "package": "RDCore.SDK.Protocols", "version": "0.3" }""", DisplayName = "a version that is not one")]
     [DataRow("""{ "package": "RDCore.SDK.Protocols", "version": "" }""", DisplayName = "no version")]
     public void AProtocolsEntryThatCannotBeRead_IsUnknown_AndNeverFallsBackToTheSdk(string protocols)
     {
