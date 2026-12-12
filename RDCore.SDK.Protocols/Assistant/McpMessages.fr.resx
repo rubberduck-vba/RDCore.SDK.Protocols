@@ -151,7 +151,7 @@
     <value>Permettre à l&apos;assistant d&apos;exécuter du code de l&apos;espace de travail : {0} {1}?</value>
   </data>
   <data name="RunsInProcess" xml:space="preserve">
-    <value>Il exécute ces bibliothèques natives dans le processus même de RDCore, où un plantage de l&apos;une d&apos;elles met fin à l&apos;exécution : {0}.</value>
+    <value>Ce code appelle ces bibliothèques natives dans le processus même de RDCore, où un plantage de l&apos;une d&apos;elles met fin à l&apos;exécution : {0}.</value>
   </data>
   <data name="RunDeclined" xml:space="preserve">
     <value>La personne a refusé l&apos;exécution. Rien n&apos;a été exécuté.</value>

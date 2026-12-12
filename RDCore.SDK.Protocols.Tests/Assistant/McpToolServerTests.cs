@@ -497,7 +497,7 @@ public sealed class McpToolServerTests
     [Timeout(60_000, CooperativeCancellation = true)]
     [DataRow(false, DisplayName = "a source that runs none in process")]
     [DataRow(true, DisplayName = "a source that leaves the method to the interface")]
-    public async Task ARunThatCallsNoLibraryInProcess_IsAskedAboutAsBefore(bool interfaceDefault)
+    public async Task ARunThatCallsNoLibraryInProcess_IsAskedAboutOnOneLine(bool interfaceDefault)
     {
         var tools = new Tools { Listed = RunCatalog };
         await using var session = await Session.InitializedAsync(interfaceDefault ? new WithoutInProcessLibraries(tools) : tools, Eliciting);
