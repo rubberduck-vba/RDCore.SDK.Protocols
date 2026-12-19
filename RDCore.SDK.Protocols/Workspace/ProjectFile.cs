@@ -81,7 +81,7 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// <summary>
     /// Where the text of a project file writes the name of a reference (<see cref="RDCoreReference.Name"/>): the string of a reference written as its name
     /// alone, <c>"MSForms"</c>, or the value of the <c>Name</c> member of a reference written as an object, between its quotes. An edit of that range renames
-    /// the reference in its file, and a finding of the reference is made of that range.
+    /// the reference in its file, and a finding about the reference is placed on that range.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -91,16 +91,17 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// </para>
     /// <para>
     /// The text is read as <see cref="NameRangeIn"/> reads it: comments and trailing commas are skipped, and a byte order mark is not part of the text. The
-    /// standard library (<see cref="RDCoreReference.IsStandardLibrary"/>) is no reference of the project, but an entry of that name that the file lists has a
-    /// range as any other does.
+    /// platform lists no standard library (<see cref="RDCoreReference.IsStandardLibrary"/>) in a project file it writes, but an entry of that name that a
+    /// file lists has a range as any other does.
     /// </para>
     /// </remarks>
     /// <param name="text">The text of a project file, as <see cref="FileName"/> is read.</param>
-    /// <param name="name">The name of the reference, as a project file would write it.</param>
+    /// <param name="name">The name of the reference, in any letter case.</param>
     /// <returns>
-    /// The range, by line and character from 0; <see langword="null"/> when the text is not a JSON object, or the file lists no reference of the name in the
-    /// <c>References</c> of its <c>ProjectInfo</c>.
+    /// The range, by line and character from 0; <see langword="null"/> when the text is not a JSON object, or is not valid JSON before the entry, or the
+    /// file lists no reference of the name in the <c>References</c> of its <c>ProjectInfo</c>.
     /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="name"/> is <see langword="null"/>.</exception>
     public static RDCore.SDK.Model.Source.SourceRange? ReferenceRangeIn(string text, string name)
     {
         ArgumentNullException.ThrowIfNull(text);
