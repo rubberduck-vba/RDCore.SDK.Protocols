@@ -41,14 +41,15 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// </summary>
     /// <remarks>
     /// The project's name is the <c>Name</c> of its <c>ProjectInfo</c>, where the platform writes it. A <c>Name</c> member of the file's own object, beside
-    /// <c>ProjectInfo</c>, is the range of a file that has no <c>Name</c> in its <c>ProjectInfo</c>; one that has both is placed at the <c>ProjectInfo</c>'s, which
-    /// is the one the platform reads (<see cref="ReadAsync"/>). A <c>Name</c> member elsewhere, such as a reference's, is the project's name in no case. The
-    /// text is read as <see cref="ReferenceRangeIn"/> reads it: comments and trailing commas are skipped, and a byte order mark is not part of the text.
+    /// <c>ProjectInfo</c>, is the range of a file that has no <c>Name</c> in its <c>ProjectInfo</c>; one that has both is placed at the <c>ProjectInfo</c>'s,
+    /// which is the one the platform reads (<see cref="ReadAsync"/>). A <c>Name</c> member elsewhere, such as a reference's, is never the project's name.
+    /// The text is read as <see cref="ReferenceRangeIn"/> reads it: comments and trailing commas are skipped, and a byte order mark is not part of the text.
+    /// A text that is not valid JSON has the range of the name read before the error, and none when the error comes first.
     /// </remarks>
     /// <param name="text">The text of a project file, as <see cref="FileName"/> is read.</param>
     /// <returns>
-    /// The range, by line and character from 0; <see langword="null"/> when the text is not a JSON object, or the file writes no <c>Name</c> member whose value
-    /// is a string where the project's name is.
+    /// The range, by line and character from 0; <see langword="null"/> when the text is not a JSON object, or has no <c>Name</c> member with a string value,
+    /// neither in its <c>ProjectInfo</c> nor beside it.
     /// </returns>
     public static RDCore.SDK.Model.Source.SourceRange? NameRangeIn(string text)
     {
@@ -97,7 +98,7 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
         }
         catch (JsonException)
         {
-            // a file that is no JSON after its name still says where the name is.
+            // a file that is not valid JSON after its name still says where the name is.
             return topLevel;
         }
     }
