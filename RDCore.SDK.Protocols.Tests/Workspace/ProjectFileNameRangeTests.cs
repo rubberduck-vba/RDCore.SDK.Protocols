@@ -15,9 +15,6 @@ public sealed class ProjectFileNameRangeTests
     [TestMethod]
     [DataRow("{ \"Version\": \"1.4\", \"ProjectInfo\": { \"Name\": \"Mine\", \"Modules\": [] } }", "\"Name\": \"", "Mine", DisplayName = "the format 1.4: the name is the ProjectInfo's")]
     [DataRow("{\n  \"Version\": \"1.4\",\n  \"ProjectInfo\": {\n    \"Name\": \"Mine\",\n    \"Modules\": []\n  }\n}", "    \"Name\": \"", "Mine", DisplayName = "the format 1.4, as it is written on lines")]
-    [DataRow("{ \"Version\": \"1.1\", \"Name\": \"Flat\", \"Modules\": [] }", "\"Name\": \"", "Flat", DisplayName = "a Name beside the members of the file, with no ProjectInfo Name")]
-    [DataRow("{ \"Name\": \"Flat\", \"ProjectInfo\": { \"Modules\": [] } }", "\"Name\": \"", "Flat", DisplayName = "a Name beside a ProjectInfo that has none")]
-    [DataRow("{ \"ProjectInfo\": { \"Modules\": [] }, \"Name\": \"Flat\" }", "\"Name\": \"", "Flat", DisplayName = "the same, after the ProjectInfo")]
     [DataRow("{ \"Name\": \"Old\", \"ProjectInfo\": { \"Name\": \"New\" } }", "{ \"Name\": \"Old\", \"ProjectInfo\": { \"Name\": \"", "New", DisplayName = "both, the Name beside ProjectInfo first: the ProjectInfo's")]
     [DataRow("{ \"ProjectInfo\": { \"Name\": \"New\" }, \"Name\": \"Old\" }", "\"ProjectInfo\": { \"Name\": \"", "New", DisplayName = "both, the Name beside ProjectInfo last: the ProjectInfo's")]
     [DataRow("{ \"Other\": { \"Name\": \"NotMe\" }, \"ProjectInfo\": { \"Name\": \"Me\" } }", "\"ProjectInfo\": { \"Name\": \"", "Me", DisplayName = "a Name in another object of the file is skipped")]
@@ -27,13 +24,16 @@ public sealed class ProjectFileNameRangeTests
     [DataRow("{ \"ProjectInfo\": { \"Name\": \"Été 😀 Proj\" } }", "\"Name\": \"", "Été 😀 Proj", DisplayName = "an accent and a surrogate pair count as the editor counts them")]
     [DataRow("﻿{\r\n  \"Version\": \"1.4\",\r\n  \"ProjectInfo\": {\r\n    \"Name\": \"Café\"\r\n  }\r\n}", "    \"Name\": \"", "Café", DisplayName = "a byte order mark and Windows lines")]
     [DataRow("{ // the file\n  \"ProjectInfo\": { /* the project */ \"Name\": /* its name */ \"Mine\", },\n}", "\"Name\": /* its name */ \"", "Mine", DisplayName = "comments and trailing commas")]
-    [DataRow("{ \"Name\": \"Flat\", oops", "\"Name\": \"", "Flat", DisplayName = "a file that is not valid JSON after the name still says where it is")]
-    [DataRow("{ \"ProjectInfo\": { \"Name\": \"Mine\", oops", "\"Name\": \"", "Mine", DisplayName = "the same, in the ProjectInfo")]
+    [DataRow("{ \"ProjectInfo\": { \"Name\": \"Mine\", oops", "\"Name\": \"", "Mine", DisplayName = "a file that is not valid JSON after the name still says where it is")]
     public void TheProjectsName_IsWhereItsFileWritesIt_BetweenTheQuotes(string text, string before, string written)
         => Assert.AreEqual(RangeOfWrittenValue(text, before, written), ProjectFile.NameRangeIn(text));
 
     [TestMethod]
     [DataRow("{ \"Version\": \"1.4\" }", DisplayName = "no name")]
+    [DataRow("{ \"Version\": \"1.1\", \"Name\": \"Flat\", \"Modules\": [] }", DisplayName = "only a Name beside the members of the file: no platform reads it")]
+    [DataRow("{ \"Name\": \"Flat\", \"ProjectInfo\": { \"Modules\": [] } }", DisplayName = "a Name beside a ProjectInfo that has none")]
+    [DataRow("{ \"ProjectInfo\": { \"Modules\": [] }, \"Name\": \"Flat\" }", DisplayName = "the same, after the ProjectInfo")]
+    [DataRow("{ \"Name\": \"Flat\", oops", DisplayName = "a Name beside ProjectInfo, and a text that is not valid JSON after it")]
     [DataRow("{ \"ProjectInfo\": { \"Modules\": [] } }", DisplayName = "a ProjectInfo with no name")]
     [DataRow("{ \"ProjectInfo\": { \"References\": [{ \"Name\": \"Lib\" }, \"Name\"] } }", DisplayName = "only the Names of references")]
     [DataRow("{ \"ProjectInfo\": { \"build\": { \"Name\": \"b\" }, \"Make\": { \"Name\": \"m\" } } }", DisplayName = "only the Names of other sections")]
