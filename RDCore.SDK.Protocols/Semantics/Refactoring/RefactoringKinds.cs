@@ -35,7 +35,7 @@ public static class RefactoringKinds
 
     /// <summary>
     /// Port to RDForms: a source action offered in a <c>.frm</c> document. Its command, <see cref="ServerCommands.PortForm"/>, ports the form. A client
-    /// that cannot take the edit is offered the action disabled, with why.
+    /// that cannot take the port's edit is offered the action disabled, with why.
     /// </summary>
     public const string PortForm = "source.rdcore.portForm";
 
