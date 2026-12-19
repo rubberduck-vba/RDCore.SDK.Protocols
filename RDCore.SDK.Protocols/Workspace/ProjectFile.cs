@@ -36,13 +36,19 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     public const string SchemaVersion = "1.4";
 
     /// <summary>
-    /// Where the text of a project file writes the project's name (<see cref="RDCoreProject.Name"/>): the value of its <c>Name</c> member, between its quotes.
-    /// An edit of that range renames the project in its file and leaves the rest of the text as it is.
+    /// Where the text of a project file writes the project's name (<see cref="RDCoreProject.Name"/>): the value of the <c>Name</c> member of its
+    /// <c>ProjectInfo</c>, between its quotes. An edit of that range renames the project in its file and leaves the rest of the text as it is.
     /// </summary>
+    /// <remarks>
+    /// The project's name is the <c>Name</c> of its <c>ProjectInfo</c>, where the platform writes it. A <c>Name</c> member of the file's own object, beside
+    /// <c>ProjectInfo</c>, is the range of a file that has no <c>Name</c> in its <c>ProjectInfo</c>; one that has both is placed at the <c>ProjectInfo</c>'s, which
+    /// is the one the platform reads (<see cref="ReadAsync"/>). A <c>Name</c> member elsewhere, such as a reference's, is the project's name in no case. The
+    /// text is read as <see cref="ReferenceRangeIn"/> reads it: comments and trailing commas are skipped, and a byte order mark is not part of the text.
+    /// </remarks>
     /// <param name="text">The text of a project file, as <see cref="FileName"/> is read.</param>
     /// <returns>
-    /// The range, by line and character from 0; <see langword="null"/> when the text is not a JSON object, or its object has no <c>Name</c> member whose value
-    /// is a string.
+    /// The range, by line and character from 0; <see langword="null"/> when the text is not a JSON object, or the file writes no <c>Name</c> member whose value
+    /// is a string where the project's name is.
     /// </returns>
     public static RDCore.SDK.Model.Source.SourceRange? NameRangeIn(string text)
     {
@@ -50,32 +56,50 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
         var start = text.Length > 0 && text[0] == '﻿' ? 1 : 0;
         var bytes = System.Text.Encoding.UTF8.GetBytes(text[start..]);
         var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        RDCore.SDK.Model.Source.SourceRange? topLevel = null;
         try
         {
-            while (reader.Read())
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
             {
-                if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && reader.ValueTextEquals(nameof(RDCoreProject.Name)))
-                {
-                    if (!reader.Read() || reader.TokenType != JsonTokenType.String)
-                    {
-                        return null;
-                    }
+                return null;
+            }
 
-                    return RangeOfString(text, start, bytes, reader);
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+            {
+                var isInfo = reader.ValueTextEquals(nameof(ProjectInfo));
+                var isName = reader.ValueTextEquals(nameof(RDCoreProject.Name));
+                if (!reader.Read())
+                {
+                    return null;
                 }
 
-                if (reader.CurrentDepth >= 1 && reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+                if (isInfo && reader.TokenType == JsonTokenType.StartObject)
+                {
+                    // the project's own name: looked for in a copy of the reader, so that the members after ProjectInfo are still read.
+                    var info = reader;
+                    if (Enter(ref info, nameof(RDCoreProject.Name), JsonTokenType.String))
+                    {
+                        return RangeOfString(text, start, bytes, info);
+                    }
+                }
+                else if (isName && reader.TokenType == JsonTokenType.String)
+                {
+                    topLevel ??= RangeOfString(text, start, bytes, reader);
+                }
+
+                if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
                 {
                     reader.Skip();
                 }
             }
+
+            return topLevel;
         }
         catch (JsonException)
         {
-            return null;
+            // a file that is no JSON after its name still says where the name is.
+            return topLevel;
         }
-
-        return null;
     }
 
     /// <summary>
