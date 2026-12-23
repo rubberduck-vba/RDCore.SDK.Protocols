@@ -94,6 +94,12 @@ public sealed class ModuleHeaderTests
     [DataRow("VERSION 5.00\r\nObject = \"{X}#1.0#0\"; \"A.OCX\"\r\nObject = \"{Y}#1.0#0\"; \"B.OCX\"\r\nOption Explicit\r\n", 3,
         DisplayName = "Object lines and no block: after them")]
     [DataRow("VERSION 5.00\r\nBegin VB.Form Picker \r\n   Begin VB.Label L \r\n   End\r\n", 4, DisplayName = "a block never ended: its last line")]
+    [DataRow("\r\n \r\nVERSION 1.0 CLASS\r\nBEGIN\r\nEND\r\nOption Explicit\r\n", 5, DisplayName = "blank lines before the header")]
+    [DataRow("\r\n\r\nOption Explicit\r\n", 0, DisplayName = "blank lines and no header: its first line")]
+    [DataRow("VERSION 1.0 CLASS\r\n\r\nBEGIN\r\nEND\r\nOption Explicit\r\n", 4, DisplayName = "a blank line before the BEGIN block")]
+    [DataRow("VERSION 5.00\r\nObject = \"{X}#1.0#0\"; \"A.OCX\"\r\n\r\nObject = \"{Y}#1.0#0\"; \"B.OCX\"\r\n\r\nBegin VB.Form F \r\nEnd\r\n", 7,
+        DisplayName = "blank lines among the Object lines and before the block")]
+    [DataRow("VERSION 5.00\r\nObject = \"{X}#1.0#0\"; \"A.OCX\"\r\n\r\nOption Explicit\r\n", 2, DisplayName = "no block: after the last Object line")]
     public void AttributesLineOf_IsTheLineAfterTheHeader(string? source, int line)
         => Assert.AreEqual(line, ModuleHeader.AttributesLineOf(source));
 

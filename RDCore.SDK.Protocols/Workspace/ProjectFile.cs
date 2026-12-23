@@ -247,12 +247,14 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// <remarks>
     /// A list the file gives as <c>null</c> (<c>"Modules": null</c>), or a project the file gives as <c>null</c>, reads as empty, and a <c>null</c> item of a
     /// list is left out. The file is UTF-8, with or without a byte order mark; its member names are matched as <see cref="JsonSerializer"/> matches them by
-    /// default, case-sensitively, except a file entry's <c>RelativeUri</c> and <c>Super</c>, which are matched whatever their case. A file that is no JSON throws the <see cref="JsonException"/> that says where.
+    /// default, case-sensitively, except a file entry's <c>RelativeUri</c> and <c>Super</c>, which are matched whatever their case.
+    /// A file that is not JSON throws a <see cref="JsonException"/> that says where, as does one that lists a module or another file with no path
+    /// (<see cref="RDCoreModuleJsonConverter"/>, <see cref="RDCoreFileJsonConverter"/>).
     /// </remarks>
     /// <param name="stream">The file's content.</param>
     /// <param name="workspaceRoot">The workspace root the project file is at (<see cref="Uri"/>).</param>
     /// <param name="token">Cancels the read.</param>
-    /// <exception cref="JsonException">The file is no JSON, or no JSON object.</exception>
+    /// <exception cref="JsonException">The file is not JSON, or not a JSON object, or lists a module or another file with no path.</exception>
     public static async Task<ProjectFile> ReadAsync(Stream stream, string workspaceRoot, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
@@ -831,6 +833,9 @@ public record class RDCoreModule : RDCoreFile
 /// <summary>
 /// Reads an <see cref="RDCoreFile"/> from its path, or from an object with a <c>RelativeUri</c>; writes it as its path.
 /// </summary>
+/// <remarks>
+/// A file is named by its path: an entry whose path is missing, <c>null</c>, empty or blank, in either form, is refused with a <see cref="JsonException"/>.
+/// </remarks>
 public sealed class RDCoreFileJsonConverter : JsonConverter<RDCoreFile>
 {
     /// <inheritdoc/>
@@ -858,6 +863,9 @@ public sealed class RDCoreFileJsonConverter : JsonConverter<RDCoreFile>
 /// Reads an <see cref="RDCoreModule"/> from its path, or from an object with a <c>RelativeUri</c> and a <c>Super</c>; writes it as its path unless it is a
 /// document module.
 /// </summary>
+/// <remarks>
+/// A module is named by its path: an entry whose path is missing, <c>null</c>, empty or blank, in either form, is refused with a <see cref="JsonException"/>.
+/// </remarks>
 public sealed class RDCoreModuleJsonConverter : JsonConverter<RDCoreModule>
 {
     /// <inheritdoc/>
@@ -959,7 +967,7 @@ internal static class ProjectFileEntry
         extensionData = null;
         if (reader.TokenType == JsonTokenType.String)
         {
-            return reader.GetString()!;
+            return Named(reader.GetString());
         }
 
         if (reader.TokenType != JsonTokenType.StartObject)
@@ -989,8 +997,13 @@ internal static class ProjectFileEntry
         }
 
         extensionData = unknown;
-        return relativeUri;
+        return Named(relativeUri);
     }
+
+    // an entry names its file: one with no path, or a blank one, is not a file of the project.
+    private static string Named(string? relativeUri) => string.IsNullOrWhiteSpace(relativeUri)
+        ? throw new JsonException($"A file of a project has a path ({nameof(RDCoreFile.RelativeUri)}), and this one has none.")
+        : relativeUri;
 
     public static void WriteExtensionData(Utf8JsonWriter writer, IReadOnlyDictionary<string, JsonElement> extensionData)
     {
