@@ -29,6 +29,10 @@ public sealed class ModuleHeaderTests
     [DataRow("Option Explicit\r\n' VERSION 1.0 CLASS was here once\r\n")] // not on its own line
     [DataRow("Attribute VB_Name = \"NotAClass\"\r\n")]
     [DataRow("Option Explicit\r\nClass Logger\r\nVERSION 1.0 CLASS\r\nEnd Class\r\n")] // inside a block: the block's code
+    [DataRow("Attribute VB_Name = \"M1\"\r\nPublic Sub Main()\r\n    Version 5\r\nEnd Sub\r\nPublic Sub Version(ByVal n As Long)\r\nEnd Sub\r\n")] // a call
+    [DataRow("Option Explicit\r\n' see _\r\n  Version 2\r\n")] // a continued comment
+    [DataRow("Public Sub Go()\r\n    VERSION 1.0 CLASS\r\nEnd Sub\r\n")] // a line of a procedure
+    [DataRow("Attribute VB_Name = \"M1\"\rPublic Sub Main()\rVersion 5\rEnd Sub\r")] // lines a carriage return alone ends
     public void IsClassModule_False_WhenSourceHasNoVersionHeader(string source)
         => Assert.AreEqual(false, ModuleHeader.IsClassModule(source));
 
