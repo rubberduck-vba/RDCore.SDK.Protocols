@@ -51,8 +51,9 @@ public sealed record class KeyEditsDocument
 /// <remarks>
 /// <para>
 /// The language server answers the edits (<see cref="RefactorTextEdit"/>, as <strong>LSP 3.17</strong> §TextEdit has them), which the client applies, or
-/// <see langword="null"/> when there is nothing to add. For <see cref="KeyEditsKind.BreakString"/>, <see langword="null"/> means that the client does what the
-/// key usually does.
+/// <see langword="null"/> when there is nothing to add. <see langword="null"/> means that there is nothing for the server to do, and the editor applies the key
+/// itself: for <see cref="KeyEditsKind.BreakString"/> it does what the key usually does, and for the other kinds the document has the key's effect already. An
+/// error, such as -32801 (<c>ContentModified</c>) for a document that has changed, is treated the same way, so that a key never does nothing.
 /// </para>
 /// <para>
 /// The answer has no caret. Text inserted at the caret goes before it, and the caret of a <see cref="KeyEditsKind.BreakString"/> goes to the end of the last
