@@ -44,12 +44,6 @@ public record class SessionExecuteParams
     public bool Debug { get; init; }
 
     /// <summary>
-    /// Whether the entry point is a statement typed at a prompt, to be run in the session as it is. While a program waits at a stop it is run alongside the program,
-    /// which waits still - this is how its variables are read and set - and without it a run while a program waits starts the program over.
-    /// </summary>
-    public bool Immediate { get; init; }
-
-    /// <summary>
     /// Whether the module is the client's own, of the runtime session and not of the project (<c>sessionModule</c> on the wire): a shell's program, which the project
     /// of a workspace the shell is attached to does not list. When the session has no module of that name, the module is defined as a standard module of the session
     /// at the workspace root, as the code of an Immediate window is, and the project file is not changed. It is then a module the session has: a later run finds it
