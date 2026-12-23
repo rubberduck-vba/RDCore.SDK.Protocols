@@ -36,13 +36,19 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     public const string SchemaVersion = "1.4";
 
     /// <summary>
-    /// Where the text of a project file writes the project's name (<see cref="RDCoreProject.Name"/>): the value of its <c>Name</c> member, between its quotes.
-    /// An edit of that range renames the project in its file and leaves the rest of the text as it is.
+    /// Where the text of a project file writes the project's name (<see cref="RDCoreProject.Name"/>): the value of the <c>Name</c> member of its
+    /// <c>ProjectInfo</c>, between its quotes. An edit of that range renames the project in its file and leaves the rest of the text as it is.
     /// </summary>
+    /// <remarks>
+    /// The project's name is the <c>Name</c> of its <c>ProjectInfo</c>, the only one the platform reads (<see cref="ReadAsync"/>). A <c>Name</c> member
+    /// anywhere else, beside <c>ProjectInfo</c> or in a reference, is never the project's name, so a rename that edits that range does not touch it.
+    /// The text is read as <see cref="ReferenceRangeIn"/> reads it: comments and trailing commas are skipped, and a byte order mark is not part of the text.
+    /// A text that is not valid JSON has the range of the name read before the error, and none when the error comes first.
+    /// </remarks>
     /// <param name="text">The text of a project file, as <see cref="FileName"/> is read.</param>
     /// <returns>
-    /// The range, by line and character from 0; <see langword="null"/> when the text is not a JSON object, or its object has no <c>Name</c> member whose value
-    /// is a string.
+    /// The range, by line and character from 0; <see langword="null"/> when the text is not a JSON object, or its <c>ProjectInfo</c> is missing, is not an
+    /// object or has no <c>Name</c> member with a string value.
     /// </returns>
     public static RDCore.SDK.Model.Source.SourceRange? NameRangeIn(string text)
     {
@@ -52,30 +58,16 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
         var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         try
         {
-            while (reader.Read())
-            {
-                if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && reader.ValueTextEquals(nameof(RDCoreProject.Name)))
-                {
-                    if (!reader.Read() || reader.TokenType != JsonTokenType.String)
-                    {
-                        return null;
-                    }
-
-                    return RangeOfString(text, start, bytes, reader);
-                }
-
-                if (reader.CurrentDepth >= 1 && reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
-                {
-                    reader.Skip();
-                }
-            }
+            return reader.Read() && reader.TokenType == JsonTokenType.StartObject
+                && Enter(ref reader, nameof(ProjectInfo), JsonTokenType.StartObject)
+                && Enter(ref reader, nameof(RDCoreProject.Name), JsonTokenType.String)
+                    ? RangeOfString(text, start, bytes, reader)
+                    : null;
         }
         catch (JsonException)
         {
             return null;
         }
-
-        return null;
     }
 
     /// <summary>
