@@ -256,13 +256,13 @@ public sealed record class ProjectFile : IEquatable<ProjectFile>
     /// A list the file gives as <c>null</c> (<c>"Modules": null</c>), or a project the file gives as <c>null</c>, reads as empty, and a <c>null</c> item of a
     /// list is left out. The file is UTF-8, with or without a byte order mark; its member names are matched as <see cref="JsonSerializer"/> matches them by
     /// default, case-sensitively, except a file entry's <c>RelativeUri</c> and <c>Super</c>, which are matched whatever their case.
-    /// A file that is no JSON throws the <see cref="JsonException"/> that says where, as does one that lists a module or another file with no path
-    /// (<see cref="RDCoreModuleJsonConverter"/>).
+    /// A file that is not JSON throws a <see cref="JsonException"/> that says where, as does one that lists a module or another file with no path
+    /// (<see cref="RDCoreModuleJsonConverter"/>, <see cref="RDCoreFileJsonConverter"/>).
     /// </remarks>
     /// <param name="stream">The file's content.</param>
     /// <param name="workspaceRoot">The workspace root the project file is at (<see cref="Uri"/>).</param>
     /// <param name="token">Cancels the read.</param>
-    /// <exception cref="JsonException">The file is no JSON, or no JSON object, or lists a module or another file with no path.</exception>
+    /// <exception cref="JsonException">The file is not JSON, or not a JSON object, or lists a module or another file with no path.</exception>
     public static async Task<ProjectFile> ReadAsync(Stream stream, string workspaceRoot, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
@@ -1008,7 +1008,7 @@ internal static class ProjectFileEntry
         return Named(relativeUri);
     }
 
-    // an entry names its file: one with no path, or a blank one, is no file of the project.
+    // an entry names its file: one with no path, or a blank one, is not a file of the project.
     private static string Named(string? relativeUri) => string.IsNullOrWhiteSpace(relativeUri)
         ? throw new JsonException($"A file of a project has a path ({nameof(RDCoreFile.RelativeUri)}), and this one has none.")
         : relativeUri;

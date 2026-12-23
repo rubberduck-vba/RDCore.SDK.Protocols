@@ -126,7 +126,7 @@ public static partial class ModuleHeader
     /// <remarks>
     /// The line follows the header: after the <c>VERSION</c> line, the <c>Object</c> lines of the controls the module uses, and the header's
     /// <c>Begin</c> … <c>End</c> block, at the <c>End</c> of its own <c>Begin</c> (a designer's block holds its controls' blocks). A module
-    /// whose first line that is not blank is no <c>VERSION</c> line has no header: its attributes go on its first line. Blank lines before the header,
+    /// whose first line that is not blank is not a <c>VERSION</c> line has no header: its attributes go on its first line. Blank lines before the header,
     /// and between its parts, are passed over. A block whose <c>End</c> the text never writes ends with the text, and the attributes go on its last
     /// line. Lines are split as <see cref="NameRangeOf"/> splits them.
     /// </remarks>
