@@ -7,7 +7,7 @@ namespace RDCore.SDK.Platform.Protocol;
 /// </summary>
 /// <remarks>
 /// A run-time error of the program is a result (<see cref="ExecutionOutcome.RuntimeError"/>), never an exception. So is an argument that does not convert to
-/// its parameter's type: run-time error 13 (Type mismatch).
+/// its parameter's type, most often run-time error 13 (Type mismatch): <see cref="RefusedArgument"/> names it.
 /// </remarks>
 public sealed record class ProgramInvocationResult
 {
