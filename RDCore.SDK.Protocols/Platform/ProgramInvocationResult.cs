@@ -67,6 +67,18 @@ public sealed record class ProgramInvocationResult
     public bool? EndedProgram { get; init; }
 
     /// <summary>
+    /// The parameter of the invoked procedure whose argument was refused, as the procedure declares its name: the JSON value given for it does not convert to
+    /// its type, or it is not <c>Optional</c> and no value was given. <see langword="null"/> for any other result.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Outcome"/> is <see cref="ExecutionOutcome.RuntimeError"/>, with the run-time error that refused the argument, and the procedure did not run.
+    /// A host whose caller gave the arguments can answer that the request is not valid. It is <see langword="null"/> for an error that the program's own code
+    /// raised as the argument was made, such as a <c>Property Let</c> of an object filled from JSON, for a parameter of a type that no JSON value converts to,
+    /// for an argument of a call made with the procedure, such as a guard, a factory or a hook, and in a result from a runtime that does not know this member.
+    /// </remarks>
+    public string? RefusedArgument { get; init; }
+
+    /// <summary>
     /// A procedure that completed and returned a value.
     /// </summary>
     /// <param name="value">The value, as JSON; <see langword="null"/> for <c>Empty</c>, <c>Null</c> and <c>Nothing</c>.</param>
