@@ -114,12 +114,13 @@ public sealed class SharedPlatformRoot(string root)
     /// <remarks>
     /// <para>
     /// A version older than the current one is deployed beside it (<see cref="MakeCurrentUnlessOlder"/>), so a client that needs the older one
-    /// finds it here, and the newer one stays current for every other program.
+    /// finds it here, and the newer one stays current for every other program. It stays deployed until
+    /// <see cref="RemoveOldVersions"/> removes it, unless it is held (<see cref="Hold"/>).
     /// </para>
     /// <para>
     /// The platform's <c>release.json</c> says what it was built with (<see cref="PlatformReleaseManifest.IsBuiltWith"/>); one that cannot be
     /// read, or does not say, is not compatible. A current platform without a <c>release.json</c> is a development build, and is the client's
-    /// as it is.
+    /// as it is; one deployed beside it is passed over.
     /// </para>
     /// </remarks>
     /// <param name="protocols">

@@ -138,11 +138,13 @@ public sealed class SharedPlatformRootTests
     }
 
     [TestMethod]
-    [DataRow("0.3.4-alpha", DisplayName = "older Protocols")]
-    [DataRow("not a version", DisplayName = "a release.json that doesn't say which")]
-    public void ACurrentVersionThatDoesNotSuitTheClient_WithNoneBesideIt_IsNotTheClients(string protocols)
+    [DataRow("""{ "protocols": { "package": "RDCore.SDK.Protocols", "version": "0.3.4-alpha" } }""", DisplayName = "older Protocols")]
+    [DataRow("""{ "protocols": { "package": "RDCore.SDK.Protocols", "version": "not a version" } }""", DisplayName = "a release.json that doesn't say which")]
+    [DataRow("{", DisplayName = "a damaged release.json")]
+    public void ACurrentVersionThatDoesNotSuitTheClient_WithNoneBesideIt_IsNotTheClients(string releaseJson)
     {
-        DeployBuiltWith("0.5.0", protocols);
+        Deploy("0.5.0");
+        File.WriteAllText(Path.Combine(_root.VersionRoot(V("0.5.0")), PlatformReleaseManifest.FileName), releaseJson);
         _root.MakeCurrentUnlessOlder(V("0.5.0"));
 
         Assert.IsNull(_root.CurrentFor(V("0.6.0-alpha")));
@@ -157,6 +159,10 @@ public sealed class SharedPlatformRootTests
         DeployBuiltWith("0.6.9", "0.6.0");
         DeployBuiltWith("0.7.0", "0.7.0");
         _root.MakeCurrentUnlessOlder(V("0.7.0"));
+
+        // compatible and newer, but not whole.
+        DeployBuiltWith("0.6.12", "0.6.0");
+        File.Delete(Path.Combine(_root.VersionRoot(V("0.6.12")), "RDCore.LanguageServer", LanguageServer));
 
         // whole, compatible and newer, but still being written, or removed.
         foreach (var suffix in new[] { SharedPlatformRoot.PartialSuffix, SharedPlatformRoot.RemovingSuffix })
