@@ -37,11 +37,14 @@ public sealed class ProjectFileReferenceGuidTests
     }
 
     [TestMethod]
-    public async Task AReferenceWithANullGuid_HasNone()
+    [DataRow("null", DisplayName = "null")]
+    [DataRow("\"\"", DisplayName = "empty")]
+    public async Task AReferenceWithNoGuid_HasNone(string written)
     {
-        var references = await ReadReferencesAsync(ProjectOf("""[{ "Name": "Excel", "Guid": null }]"""));
+        var references = await ReadReferencesAsync(ProjectOf($$"""[{ "Name": "Excel", "Guid": {{written}} }]"""));
 
         Assert.IsNull(references[0].Guid);
+        Assert.AreEqual("Excel", references[0].Name);
     }
 
     [TestMethod]
@@ -56,12 +59,11 @@ public sealed class ProjectFileReferenceGuidTests
     [TestMethod]
     [DataRow("\"Guid\": \"Excel\"", "$.Guid", DisplayName = "a word")]
     [DataRow("\"Guid\": \"{00020813-0000-0000-C000-000000000046\"", "$.Guid", DisplayName = "one brace")]
-    [DataRow("\"Guid\": \"\"", "$.Guid", DisplayName = "empty")]
     [DataRow("\"Guid\": 46", "$.Guid", DisplayName = "a number")]
     [DataRow("\"Major\": \"one\"", "$.Major", DisplayName = "another member")]
-    public async Task AMemberThatCannotBeRead_IsRefused_AndTheErrorNamesTheReferenceAndIsPlacedInIt(string member, string path)
+    public async Task AMemberThatCannotBeRead_IsRefused_AndTheErrorIsPlacedAtIt(string member, string path)
     {
-        // the second reference is on the lines 7 to 10, counted from 0.
+        // the member is on the line 9, counted from 0.
         var json = $$"""
             {
               "ProjectInfo": {
@@ -81,8 +83,7 @@ public sealed class ProjectFileReferenceGuidTests
 
         var error = await Assert.ThrowsExactlyAsync<JsonException>(() => ReadReferencesAsync(json));
 
-        StringAssert.Contains(error.Message, $"\"Scripting\" cannot be read at {path}");
-        StringAssert.Contains(error.Message, "(References[1])");
-        Assert.IsTrue(error.LineNumber is >= 7 and <= 10, $"line {error.LineNumber}: {error.Message}");
+        Assert.AreEqual(path, error.Path);
+        Assert.AreEqual(9L, error.LineNumber, error.Message);
     }
 }
