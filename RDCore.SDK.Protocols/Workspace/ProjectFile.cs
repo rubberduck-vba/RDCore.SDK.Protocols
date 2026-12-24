@@ -661,6 +661,11 @@ public sealed record class RDCoreReference : IEquatable<RDCoreReference>
     /// <summary>
     /// The identifier of the referenced type library, for a reference to one; <see langword="null"/> otherwise.
     /// </summary>
+    /// <remarks>
+    /// A project file may write it with or without braces or parentheses, with or without hyphens, in any letter case. It is written back with hyphens
+    /// and without braces.
+    /// </remarks>
+    [JsonConverter(typeof(RDCoreReferenceGuidJsonConverter))]
     public Guid? Guid { get; init; }
     /// <summary>
     /// The major version of the referenced type library; <see langword="null"/> when the reference does not say.
@@ -926,7 +931,7 @@ internal sealed class RDCoreReferenceListJsonConverter : JsonConverter<RDCoreRef
 
             references.Add(reader.TokenType == JsonTokenType.String
                 ? new RDCoreReference { Name = reader.GetString()! }
-                : JsonSerializer.Deserialize<RDCoreReference>(ref reader, options)!);
+                : ReadObject(ref reader, options, references.Count));
         }
 
         return [.. references];
@@ -935,6 +940,45 @@ internal sealed class RDCoreReferenceListJsonConverter : JsonConverter<RDCoreRef
     // every reference is written as an object, so that a project file the platform saves is read by every platform of the format 1.
     public override void Write(Utf8JsonWriter writer, RDCoreReference[] value, JsonSerializerOptions options)
         => JsonSerializer.Serialize(writer, value, options);
+
+    // the object of a reference is read on its own, so what the serializer says of a member it cannot read places it within that object, and names no
+    // reference: the error says which one, and is placed in the file at that reference.
+    private static RDCoreReference ReadObject(ref Utf8JsonReader reader, JsonSerializerOptions options, int index)
+    {
+        var entry = reader;
+        try
+        {
+            return JsonSerializer.Deserialize<RDCoreReference>(ref reader, options)!;
+        }
+        catch (JsonException exception)
+        {
+            var reference = JsonElement.ParseValue(ref entry);
+            var name = reference.TryGetProperty(nameof(RDCoreReference.Name), out var value) && value.ValueKind == JsonValueKind.String
+                ? $" \"{value.GetString()}\""
+                : string.Empty;
+            var place = exception.Message.IndexOf(" Path: ", StringComparison.Ordinal);
+            var what = place < 0 ? exception.Message : exception.Message[..place];
+            throw new JsonException($"The reference{name} cannot be read at {exception.Path}: {what} (References[{index}])", exception);
+        }
+    }
+}
+
+// the identifier of a reference's type library, in any of the forms a Guid is written in (the registry and a library description write braces); it is
+// written with hyphens and no braces.
+internal sealed class RDCoreReferenceGuidJsonConverter : JsonConverter<Guid>
+{
+    public override Guid Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            throw new JsonException($"A Guid is a string, not a {reader.TokenType}.");
+        }
+
+        var text = reader.GetString();
+        return Guid.TryParse(text, out var guid) ? guid : throw new JsonException($"\"{text}\" is no Guid.");
+    }
+
+    public override void Write(Utf8JsonWriter writer, Guid value, JsonSerializerOptions options) => writer.WriteStringValue(value);
 }
 
 /// <summary>
