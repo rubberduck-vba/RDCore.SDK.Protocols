@@ -76,6 +76,25 @@ public sealed class ProgramInvocationResultTests
         Assert.IsNull(silent.RefusedArgument);
     }
 
+    // line 0 is a place, and -1 is none, which is what a result of an older runtime says.
+    [TestMethod]
+    public void ThePlaceOfTheError_IsWrittenAndReadBack_AndIsNoneWhenNothingSaysSo()
+    {
+        var result = ProgramInvocationResult.RuntimeError(11, "Division by zero", "VBR00011") with
+        {
+            ErrorModule = "Pricing", ErrorLine = 0, ErrorDocumentUri = new Uri("file:///c:/w/Lib/Pricing.bas"),
+        };
+
+        var back = JsonSerializer.Deserialize<ProgramInvocationResult>(JsonSerializer.Serialize(result))!;
+        var silent = JsonSerializer.Deserialize<ProgramInvocationResult>("""{"Outcome":3,"ErrorNumber":11}""")!;
+
+        Assert.AreEqual(("Pricing", 0), (back.ErrorModule, back.ErrorLine));
+        Assert.AreEqual((ExecutionOutcome.RuntimeError, 11), (silent.Outcome, silent.ErrorNumber));
+        Assert.AreEqual((string.Empty, -1), (silent.ErrorModule, silent.ErrorLine));
+        Assert.AreEqual(result.ErrorDocumentUri, back.ErrorDocumentUri);
+        Assert.IsNull(silent.ErrorDocumentUri);
+    }
+
     [TestMethod]
     [DataRow(ExecutionOutcome.Completed)]
     [DataRow(ExecutionOutcome.RuntimeError)]
